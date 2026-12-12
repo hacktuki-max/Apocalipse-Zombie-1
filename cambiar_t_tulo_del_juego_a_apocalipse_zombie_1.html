@@ -1,0 +1,3054 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Apocalipse Zombie 1</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Fuentes personalizadas y estilos base del juego */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .hud-font {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+
+        /* Contenedor del lienzo responsivo */
+        .game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 1100px;
+            aspect-ratio: 16 / 9;
+            min-height: 320px;
+            max-height: 68vh;
+            margin: 0 auto;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 0 2px rgba(51, 65, 85, 0.7);
+            background: #111827;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        /* Botones estilizados tipo arcade / táctica */
+        .btn-game {
+            font-family: 'Chakra Petch', sans-serif;
+            transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease;
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45), 0 8px 16px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-game:hover:not(:disabled) {
+            transform: translateY(-2px);
+            filter: brightness(1.08);
+        }
+
+        .btn-game:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45), 0 3px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-game:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* Scrollbar sutil para la tienda en pantallas pequeñas */
+        .shop-scroll::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .shop-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 999px;
+        }
+        .shop-scroll::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.6);
+            border-radius: 999px;
+        }
+
+        /* Estilo de vidrio y resalte superior para la nueva interfaz */
+        .glass-panel {
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.94), rgba(9, 13, 22, 0.96));
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 sm:p-4 bg-gradient-to-b from-slate-950 via-slate-900 to-black">
+
+    <!-- Encabezado superior con estadísticas del jugador -->
+    <header class="w-full max-w-6xl mx-auto mb-2 sm:mb-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 glass-panel rounded-2xl px-3 py-2 sm:px-5 sm:py-2.5 backdrop-blur-md">
+            
+            <!-- Título del juego y perfil registrado -->
+            <div class="flex items-center gap-2.5">
+                <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xl">
+                    🧟‍♂️
+                </span>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="hud-font text-base sm:text-xl font-bold tracking-wide text-emerald-400 leading-none">
+                            APOCALIPSE ZOMBIE 1
+                        </h1>
+                        <button id="btnChangeProfile" type="button" class="text-[10px] sm:text-[11px] px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-cyan-300 font-semibold transition" title="Cambiar o registrar jugador">
+                            👤 <span id="hudPlayerName">Invitado</span>
+                        </button>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-slate-400 mt-0.5">
+                        <span id="saveStatusText" class="text-emerald-400/90 font-medium">● Guardado listo</span> · Elimina hordas y mejora tu equipo
+                    </p>
+                </div>
+            </div>
+
+            <!-- Indicadores HUD: Dinero, Oleada, Salud, Puntuación -->
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 hud-font text-xs sm:text-sm font-bold">
+                <!-- Nivel y XP -->
+                <div class="flex flex-col bg-cyan-950/80 border border-cyan-500/40 text-cyan-200 px-3 py-1 rounded-xl min-w-[132px]">
+                    <div class="flex items-center justify-between gap-2 text-[11px] sm:text-xs">
+                        <span>⭐ Nv.<span id="hudLevel">1</span></span>
+                        <span id="hudXpText">0/60 XP</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mt-1 border border-cyan-500/20">
+                        <div id="hudXpBar" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Dinero -->
+                <div class="flex items-center gap-1.5 bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 px-3 py-1.5 rounded-xl">
+                    <span>💵</span>
+                    <span>$</span>
+                    <span id="hudMoney">100</span>
+                </div>
+
+                <!-- Oleada -->
+                <div class="flex items-center gap-1.5 bg-amber-950/70 border border-amber-500/40 text-amber-300 px-3 py-1.5 rounded-xl">
+                    <span>🌊</span>
+                    <span>Oleada</span>
+                    <span id="hudWave">1</span>
+                </div>
+
+                <!-- Salud -->
+                <div class="flex items-center gap-1.5 bg-rose-950/75 border border-rose-500/40 text-rose-300 px-3 py-1.5 rounded-xl">
+                    <span>❤️</span>
+                    <span id="hudHp">100</span>
+                    <span>/</span>
+                    <span id="hudMaxHp">100</span>
+                </div>
+
+                <!-- Zombis eliminados -->
+                <div class="flex items-center gap-1.5 bg-purple-950/75 border border-purple-500/40 text-purple-300 px-3 py-1.5 rounded-xl">
+                    <span>☠️</span>
+                    <span id="hudKills">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Área principal con lienzo de juego y tienda -->
+    <main class="w-full max-w-6xl mx-auto flex-1 flex flex-col gap-3">
+        <!-- Contenedor del canvas del juego -->
+        <div id="gameWrapper" class="game-wrapper">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- Aviso flotante superior dentro del lienzo -->
+            <div id="toastBanner" class="pointer-events-none opacity-0 -translate-y-2 transition-all duration-300 absolute top-3 left-1/2 -translate-x-1/2 z-20 hud-font text-xs sm:text-sm font-bold px-4 py-1.5 rounded-full bg-slate-900/90 border border-emerald-400/50 text-emerald-300 shadow-xl whitespace-nowrap">
+                ¡Nueva oleada!
+            </div>
+
+            <!-- Controles táctiles para teléfono (joystick izquierdo y disparo derecho) -->
+            <div id="mobileControls" class="md:hidden pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-end justify-between select-none">
+                <div
+                    id="touchJoystickZone"
+                    class="pointer-events-auto relative w-28 h-28 rounded-full bg-slate-950/65 border-2 border-cyan-400/45 backdrop-blur-sm flex items-center justify-center shadow-xl"
+                    aria-label="Joystick de movimiento"
+                >
+                    <div class="w-16 h-16 rounded-full border border-dashed border-cyan-300/25 pointer-events-none"></div>
+                    <div
+                        id="touchJoystickKnob"
+                        class="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-400 to-sky-600 border-2 border-white/70 shadow-lg pointer-events-none transition-transform duration-75"
+                    ></div>
+                </div>
+
+                <div class="pointer-events-auto flex flex-col items-center gap-1.5">
+                    <button
+                        id="touchFireBtn"
+                        type="button"
+                        class="w-20 h-20 rounded-full bg-gradient-to-br from-rose-500 to-red-700 border-2 border-rose-200/75 text-white font-bold hud-font text-xs shadow-2xl active:scale-95 flex flex-col items-center justify-center"
+                        aria-label="Disparar"
+                    >
+                        <span class="text-xl leading-none">🔫</span>
+                        <span class="mt-0.5 tracking-wide">FUEGO</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pantalla inicial con registro de nombre -->
+            <div id="startOverlay" class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4 text-center">
+                <div class="max-w-md w-full glass-panel rounded-2xl p-5 sm:p-7 shadow-2xl">
+                    <div class="text-4xl sm:text-5xl mb-2">🔫🧟‍♂️💵</div>
+                    <h2 class="hud-font text-2xl sm:text-3xl font-bold text-white mb-1.5">
+                        SOBREVIVE Y HAZTE RICO
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mb-4 leading-relaxed">
+                        Registra tu nombre para mostrarlo sobre tu cazador y guardar tu progreso automáticamente al cerrar el juego.
+                    </p>
+
+                    <!-- Formulario simple de registro con nombre -->
+                    <div class="text-left mb-4">
+                        <label for="playerNameInput" class="block text-xs font-bold text-cyan-300 uppercase tracking-wider mb-1.5">
+                            📝 Nombre del Cazador (Registro)
+                        </label>
+                        <div class="flex gap-2">
+                            <input
+                                id="playerNameInput"
+                                type="text"
+                                maxlength="18"
+                                placeholder="Escribe tu nombre..."
+                                class="flex-1 bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500"
+                            />
+                            <button
+                                id="btnRegisterName"
+                                type="button"
+                                class="btn-game px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 font-bold text-xs sm:text-sm whitespace-nowrap"
+                            >
+                                REGISTRAR
+                            </button>
+                        </div>
+                        <p id="registerFeedback" class="text-[11px] text-slate-400 mt-1.5">
+                            Sin registro jugarás como invitado y tu partida no se guardará al cerrar.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-left text-[11px] sm:text-xs bg-slate-950/80 border border-slate-800 rounded-xl p-3 mb-5 text-slate-300">
+                        <div>🟢 <b>Normal:</b> 1 XP · Pago base</div>
+                        <div>🟡 <b>Medio:</b> 3 XP · Ágil y tenaz</div>
+                        <div>🔴 <b>Fuerte:</b> 5 XP · Alta resistencia</div>
+                        <div>🛡️ <b>Super Zombi (Nv.4+):</b> 8 XP · Escudo y arma</div>
+                        <div class="col-span-2">☣️ <b>Mutante (Nv.8+):</b> 10 XP · Colosal y letal</div>
+                    </div>
+                    <button id="btnStartGame" class="btn-game w-full py-3 px-6 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold text-base sm:text-lg tracking-wide">
+                        COMENZAR PARTIDA
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pantalla de Game Over -->
+            <div id="gameOverOverlay" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center bg-rose-950/80 backdrop-blur-sm p-4 text-center">
+                <div class="max-w-md w-full bg-slate-900/95 border border-rose-500/50 rounded-2xl p-5 sm:p-7 shadow-2xl">
+                    <div class="text-4xl sm:text-5xl mb-2">💀</div>
+                    <h2 class="hud-font text-2xl sm:text-3xl font-bold text-rose-400 mb-1">
+                        HAS CAÍDO ANTE LA HORDA
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mb-4">
+                        Tu esfuerzo quedó registrado en el campo de batalla.
+                    </p>
+                    <div class="grid grid-cols-3 gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-3 mb-5 hud-font">
+                        <div>
+                            <div class="text-[10px] text-slate-400 uppercase">Oleada</div>
+                            <div id="endWave" class="text-lg sm:text-xl font-bold text-amber-400">1</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-slate-400 uppercase">Dinero Total</div>
+                            <div id="endTotalMoney" class="text-lg sm:text-xl font-bold text-emerald-400">$0</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-slate-400 uppercase">Zombis</div>
+                            <div id="endKills" class="text-lg sm:text-xl font-bold text-rose-300">0</div>
+                        </div>
+                    </div>
+                    <button id="btnRestartGame" class="btn-game w-full py-3 px-6 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold text-base sm:text-lg tracking-wide">
+                        JUGAR DE NUEVO
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controles externos centrados debajo del canvas -->
+        <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-1">
+            <button id="btnToggleShop" class="btn-game px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                <span>🛒</span>
+                <span>TIENDA</span>
+            </button>
+
+            <button id="btnNextWave" class="btn-game px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                <span>⏩</span>
+                <span id="btnNextWaveText">LLAMAR OLEADA</span>
+            </button>
+
+            <button id="btnPauseGame" class="btn-game px-4 py-2 rounded-xl bg-gradient-to-r from-slate-700 to-slate-800 border border-slate-500/40 text-slate-100 font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                <span>⏸️</span>
+                <span id="btnPauseText">PAUSAR</span>
+            </button>
+
+            <button id="btnSoundToggle" class="btn-game px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 border border-emerald-400/30 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                <span id="soundIcon">🔊</span>
+                <span id="soundText">SONIDO ON</span>
+            </button>
+
+            <button id="btnManualSave" type="button" class="btn-game px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 border border-cyan-300/30 text-white font-bold text-xs sm:text-sm flex items-center gap-1.5">
+                <span>💾</span>
+                <span>GUARDAR</span>
+            </button>
+        </div>
+
+        <!-- Panel de Tienda de Mejoras (colapsable y responsivo) -->
+        <section id="shopPanel" class="hidden w-full glass-panel rounded-2xl p-3 sm:p-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="hud-font text-base sm:text-lg font-bold text-indigo-300 flex items-center gap-2">
+                    <span>🛒</span>
+                    <span>TIENDA</span>
+                </h2>
+                <span class="text-xs text-slate-300">
+                    Nivel: <strong id="shopLevelLabel" class="text-cyan-300">Nv.1</strong> · Arma: <strong id="activeWeaponLabel" class="text-amber-300">Pistola Táctica</strong> · Dinero: <strong id="shopMoneyLabel" class="text-emerald-400">$100</strong>
+                </span>
+            </div>
+
+            <!-- Pestañas de la tienda para navegar fácilmente entre 36 armas, decoraciones y mejoras -->
+            <div class="flex flex-wrap gap-2 mb-3">
+                <button id="tabWeapons" type="button" class="btn-game px-3 py-1.5 rounded-lg bg-indigo-500 text-white font-bold text-xs">
+                    🔫 Arsenal (36 Armas)
+                </button>
+                <button id="tabCosmetics" type="button" class="btn-game px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">
+                    🎭 Decoraciones (Jugador y Zombis)
+                </button>
+                <button id="tabUpgrades" type="button" class="btn-game px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">
+                    ⚡ Mejoras de Combate
+                </button>
+            </div>
+
+            <!-- Catálogo dinámico de 36 armas bloqueadas por nivel -->
+            <div id="shopWeaponsSection" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 max-h-64 overflow-y-auto pr-1 shop-scroll"></div>
+
+            <!-- Catálogo de decoraciones para el jugador y los zombis -->
+            <div id="shopCosmeticsSection" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 max-h-64 overflow-y-auto pr-1 shop-scroll">
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">🪖 Casco Dorado (Jugador)</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 font-bold">JUGADOR</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Visera y cresta dorada táctica sobre tu casco.</p>
+                    </div>
+                    <button data-cosmetic="playerGoldHelm" class="cosmetic-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar ($190)
+                    </button>
+                </div>
+
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">✨ Aura Neon (Jugador)</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 font-bold">JUGADOR</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Anillo energético pulsante alrededor del cazador.</p>
+                    </div>
+                    <button data-cosmetic="playerNeonAura" class="cosmetic-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar ($260)
+                    </button>
+                </div>
+
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">🎩 Sombrero de Copa (Zombis)</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 font-bold">ZOMBIS</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Viste a los zombis con elegantes sombreros de copa.</p>
+                    </div>
+                    <button data-cosmetic="zombieTopHat" class="cosmetic-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar ($165)
+                    </button>
+                </div>
+
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">🎀 Lazos Festivos (Zombis)</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-pink-950 text-pink-300 font-bold">ZOMBIS</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Añade lazos coloridos en la cabeza de cada zombi.</p>
+                    </div>
+                    <button data-cosmetic="zombiePartyBow" class="cosmetic-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar ($145)
+                    </button>
+                </div>
+            </div>
+
+            <div id="shopUpgradesSection" class="hidden grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 shop-scroll">
+                <!-- Mejora 1: Daño de bala -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">💥 Daño de Bala</span>
+                            <span id="lvlDamage" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 font-bold">Nv.1</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Aumenta el daño por disparo a los zombis.</p>
+                    </div>
+                    <button data-upgrade="damage" class="upgrade-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar (<span class="cost-val">$95</span>)
+                    </button>
+                </div>
+
+                <!-- Mejora 2: Cadencia / Escopeta -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">🔥 Cadencia Rápida</span>
+                            <span id="lvlFireRate" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 font-bold">Nv.1</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Dispara más rápido para frenar corredores.</p>
+                    </div>
+                    <button data-upgrade="fireRate" class="upgrade-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar (<span class="cost-val">$115</span>)
+                    </button>
+                </div>
+
+                <!-- Mejora 3: Dispersión / Multi-tiro -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">🎯 Balas Múltiples</span>
+                            <span id="lvlMultishot" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 font-bold">Nv.1</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Añade proyectiles extra en cada disparo.</p>
+                    </div>
+                    <button data-upgrade="multishot" class="upgrade-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar (<span class="cost-val">$225</span>)
+                    </button>
+                </div>
+
+                <!-- Mejora 4: Imán de dinero y recompensa -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">🧲 Botín e Imán</span>
+                            <span id="lvlLoot" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 font-bold">Nv.1</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Atrae billetes de lejos y sube el pago (+20%).</p>
+                    </div>
+                    <button data-upgrade="loot" class="upgrade-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar (<span class="cost-val">$125</span>)
+                    </button>
+                </div>
+
+                <!-- Mejora 5: Curación / Blindaje -->
+                <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-xs sm:text-sm text-white">🩺 Botiquín + Vida</span>
+                            <span id="lvlHeal" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-indigo-300 font-bold">Nv.1</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mt-1">Sana +40 HP y sube tu vida máxima en +15.</p>
+                    </div>
+                    <button data-upgrade="heal" class="upgrade-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                        Comprar (<span class="cost-val">$85</span>)
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Pie de página con controles táctiles rápidos para móvil -->
+    <footer class="w-full max-w-6xl mx-auto mt-2 text-center text-[11px] text-slate-500">
+        Consejo: Dispara a los zombis para soltar billetes 💵 y muévete cerca de ellos para recogerlos. Usa <span class="text-slate-300">ESPACIO</span> para pausar o <span class="text-slate-300">B</span> para abrir la tienda.
+    </footer>
+
+    <script>
+        /**
+         * =========================================================================
+         * CAZADOR DE ZOMBIS 2D - JUEGO COMPLETO EN UN SOLO ARCHIVO
+         * =========================================================================
+         * Arquitectura:
+         * 1. AudioEngine: Síntesis de efectos de sonido con Web Audio API (sin URLs
+         *    externas), con control de silencio y manejo seguro de bloqueos.
+         * 2. Estado del Juego: Jugador, zombis, balas, billetes recolectables,
+         *    partículas, textos flotantes, oleadas y mejoras económicas.
+         * 3. Canvas Responsivo: Ajusta resolución y escala lógica interna (1280x720)
+         *    para mantener jugabilidad consistente en móvil, tablet y escritorio.
+         * 4. Bucle Principal (requestAnimationFrame): Actualización física, IA de
+         *    zombis, colisiones, recolección de dinero y renderizado 2D detallado.
+         * =========================================================================
+         */
+
+        // --- 1. MOTOR DE AUDIO SINTETIZADO (WEB AUDIO API) ---
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            ensureContext() {
+                if (!this.enabled) return null;
+                try {
+                    if (!this.ctx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) {
+                            this.ctx = new AudioCtx();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume();
+                    }
+                    return this.ctx;
+                } catch (err) {
+                    return null;
+                }
+            }
+
+            playShoot() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(240, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.085);
+                } catch (e) {}
+            }
+
+            playHit() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(150, now);
+                    osc.frequency.exponentialRampToValueAtTime(70, now + 0.05);
+
+                    gain.gain.setValueAtTime(0.06, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.055);
+                } catch (e) {}
+            }
+
+            playZombieDie() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(120, now);
+                    osc.frequency.exponentialRampToValueAtTime(38, now + 0.16);
+
+                    gain.gain.setValueAtTime(0.07, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.17);
+                } catch (e) {}
+            }
+
+            playMoney() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(780, now);
+                    osc.frequency.setValueAtTime(1046, now + 0.055);
+
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } catch (e) {}
+            }
+
+            playUpgrade() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const notes = [523.25, 659.25, 783.99];
+                    notes.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+                        gain.gain.setValueAtTime(0.08, now + idx * 0.05);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.12);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + idx * 0.05);
+                        osc.stop(now + idx * 0.05 + 0.13);
+                    });
+                } catch (e) {}
+            }
+
+            playPlayerHurt() {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(110, now);
+                    osc.frequency.linearRampToValueAtTime(55, now + 0.18);
+
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.19);
+                } catch (e) {}
+            }
+        }
+
+        // --- 2. REFERENCIAS DOM Y CONFIGURACIÓN LÓGICA ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameWrapper = document.getElementById('gameWrapper');
+
+        // Coordenadas lógicas fijas para física y colisiones consistentes
+        const WORLD_WIDTH = 1280;
+        const WORLD_HEIGHT = 720;
+
+        const sfx = new SoundEffects();
+
+        // Elementos HUD
+        const hudMoney = document.getElementById('hudMoney');
+        const hudWave = document.getElementById('hudWave');
+        const hudHp = document.getElementById('hudHp');
+        const hudMaxHp = document.getElementById('hudMaxHp');
+        const hudKills = document.getElementById('hudKills');
+        const hudLevel = document.getElementById('hudLevel');
+        const hudXpText = document.getElementById('hudXpText');
+        const hudXpBar = document.getElementById('hudXpBar');
+        const hudPlayerName = document.getElementById('hudPlayerName');
+        const saveStatusText = document.getElementById('saveStatusText');
+        const shopLevelLabel = document.getElementById('shopLevelLabel');
+        const shopMoneyLabel = document.getElementById('shopMoneyLabel');
+        const activeWeaponLabel = document.getElementById('activeWeaponLabel');
+        const playerNameInput = document.getElementById('playerNameInput');
+        const btnRegisterName = document.getElementById('btnRegisterName');
+        const btnChangeProfile = document.getElementById('btnChangeProfile');
+        const btnManualSave = document.getElementById('btnManualSave');
+        const registerFeedback = document.getElementById('registerFeedback');
+
+        // Generador de 36 armas con distintos estilos visuales, patrones de disparo y nivel de desbloqueo
+        function buildThirtySixWeapons() {
+            const presets = [
+                { name: 'Pistola Táctica', reqLv: 1, cost: 0, pattern: 'single', style: 'pistol', bulletColor: '#fde047', glowColor: '#facc15', barrelColor: '#94a3b8', accentColor: '#38bdf8' },
+                { name: 'Revólver .44', reqLv: 1, cost: 135, pattern: 'single', style: 'revolver', bulletColor: '#fbbf24', glowColor: '#d97706', barrelColor: '#cbd5e1', accentColor: '#f59e0b' },
+                { name: 'Subfusil Twin-9', reqLv: 2, cost: 215, pattern: 'doubleParallel', style: 'twin', bulletColor: '#38bdf8', glowColor: '#0284c7', barrelColor: '#94a3b8', accentColor: '#22d3ee' },
+                { name: 'Escopeta Breacher', reqLv: 2, cost: 310, pattern: 'spread3', style: 'shotgun', bulletColor: '#fb923c', glowColor: '#ea580c', barrelColor: '#78716c', accentColor: '#ef4444' },
+                { name: 'Carabina Ranger', reqLv: 3, cost: 390, pattern: 'single', style: 'rifle', bulletColor: '#4ade80', glowColor: '#16a34a', barrelColor: '#64748b', accentColor: '#84cc16' },
+                { name: 'Doble Uzi Ágil', reqLv: 3, cost: 465, pattern: 'doubleParallel', style: 'twin', bulletColor: '#2dd4bf', glowColor: '#0d9488', barrelColor: '#cbd5e1', accentColor: '#5eead4' },
+                { name: 'Fusil de Asalto MK4', reqLv: 4, cost: 550, pattern: 'single', style: 'rifle', bulletColor: '#60a5fa', glowColor: '#2563eb', barrelColor: '#475569', accentColor: '#38bdf8' },
+                { name: 'Escopeta Doble Cañón', reqLv: 4, cost: 640, pattern: 'spread3', style: 'shotgun', bulletColor: '#f97316', glowColor: '#c2410c', barrelColor: '#57534e', accentColor: '#fbbf24' },
+                { name: 'Pistola Láser MK1', reqLv: 5, cost: 740, pattern: 'single', style: 'laser', bulletColor: '#22d3ee', glowColor: '#06b6d4', barrelColor: '#0e7490', accentColor: '#67e8f9' },
+                { name: 'Rifle Plasma X2', reqLv: 5, cost: 860, pattern: 'doublePlasma', style: 'twin', bulletColor: '#e879f9', glowColor: '#c026d3', barrelColor: '#7e22ce', accentColor: '#f0abfc' },
+                { name: 'Ametralladora Pesada', reqLv: 6, cost: 980, pattern: 'single', style: 'heavy', bulletColor: '#facc15', glowColor: '#ca8a04', barrelColor: '#334155', accentColor: '#f97316' },
+                { name: 'Escopeta Táctica 5X', reqLv: 6, cost: 1120, pattern: 'spread5', style: 'shotgun', bulletColor: '#fb7185', glowColor: '#e11d48', barrelColor: '#4c0519', accentColor: '#fda4af' },
+                { name: 'Doble Cañón Iónico', reqLv: 7, cost: 1280, pattern: 'doublePlasma', style: 'twin', bulletColor: '#38bdf8', glowColor: '#0284c7', barrelColor: '#1e3a8a', accentColor: '#7dd3fc' },
+                { name: 'Rifle Francotirador', reqLv: 7, cost: 1450, pattern: 'single', style: 'sniper', bulletColor: '#a3e635', glowColor: '#65a30d', barrelColor: '#365314', accentColor: '#bef264' },
+                { name: 'Lanzallamas Químico', reqLv: 8, cost: 1650, pattern: 'spread5', style: 'heavy', bulletColor: '#fb923c', glowColor: '#dc2626', barrelColor: '#7f1d1d', accentColor: '#fde047' },
+                { name: 'Cañón de Riel X1', reqLv: 8, cost: 1860, pattern: 'single', style: 'laser', bulletColor: '#818cf8', glowColor: '#4f46e5', barrelColor: '#312e81', accentColor: '#a5b4fc' },
+                { name: 'Gemelas Ciber-9', reqLv: 9, cost: 2100, pattern: 'doubleParallel', style: 'twin', bulletColor: '#34d399', glowColor: '#059669', barrelColor: '#064e3b', accentColor: '#6ee7b7' },
+                { name: 'Escopeta Trituradora', reqLv: 9, cost: 2350, pattern: 'spread5', style: 'shotgun', bulletColor: '#f43f5e', glowColor: '#be123c', barrelColor: '#881337', accentColor: '#fda4af' },
+                { name: 'Rifle Voltaico', reqLv: 10, cost: 2620, pattern: 'doublePlasma', style: 'laser', bulletColor: '#38bdf8', glowColor: '#0ea5e9', barrelColor: '#0369a1', accentColor: '#bae6fd' },
+                { name: 'Minigun Táctica', reqLv: 10, cost: 2900, pattern: 'spread3', style: 'heavy', bulletColor: '#fde047', glowColor: '#eab308', barrelColor: '#422006', accentColor: '#fef08a' },
+                { name: 'Bláster Solar', reqLv: 11, cost: 3200, pattern: 'single', style: 'laser', bulletColor: '#f59e0b', glowColor: '#d97706', barrelColor: '#78350f', accentColor: '#fcd34d' },
+                { name: 'Doble Pulso Escarlata', reqLv: 11, cost: 3520, pattern: 'doublePlasma', style: 'twin', bulletColor: '#fb7185', glowColor: '#e11d48', barrelColor: '#4c0519', accentColor: '#fda4af' },
+                { name: 'Rifle Gauss MK2', reqLv: 12, cost: 3860, pattern: 'single', style: 'sniper', bulletColor: '#22d3ee', glowColor: '#0891b2', barrelColor: '#164e63', accentColor: '#67e8f9' },
+                { name: 'Escopeta Huracán', reqLv: 12, cost: 4220, pattern: 'spread5', style: 'shotgun', bulletColor: '#c084fc', glowColor: '#9333ea', barrelColor: '#3b0764', accentColor: '#e9d5ff' },
+                { name: 'Cañón Teslacoil X2', reqLv: 13, cost: 4600, pattern: 'doublePlasma', style: 'twin', bulletColor: '#60a5fa', glowColor: '#2563eb', barrelColor: '#172554', accentColor: '#93c5fd' },
+                { name: 'Rifle Nemesis', reqLv: 13, cost: 5000, pattern: 'single', style: 'rifle', bulletColor: '#f87171', glowColor: '#dc2626', barrelColor: '#450a0a', accentColor: '#fca5a5' },
+                { name: 'Ametralladora Titán', reqLv: 14, cost: 5420, pattern: 'spread3', style: 'heavy', bulletColor: '#4ade80', glowColor: '#16a34a', barrelColor: '#052e16', accentColor: '#86efac' },
+                { name: 'Doble Láser Omega', reqLv: 14, cost: 5860, pattern: 'doublePlasma', style: 'laser', bulletColor: '#e879f9', glowColor: '#a21caf', barrelColor: '#4a044e', accentColor: '#f5d0fe' },
+                { name: 'Francotirador Phantom', reqLv: 15, cost: 6320, pattern: 'single', style: 'sniper', bulletColor: '#2dd4bf', glowColor: '#0f766e', barrelColor: '#134e4a', accentColor: '#99f6e4' },
+                { name: 'Escopeta Apocalipsis', reqLv: 15, cost: 6800, pattern: 'spread5', style: 'shotgun', bulletColor: '#fbbf24', glowColor: '#b45309', barrelColor: '#451a03', accentColor: '#fde68a' },
+                { name: 'Cañón Fotónico X2', reqLv: 16, cost: 7300, pattern: 'doublePlasma', style: 'twin', bulletColor: '#38bdf8', glowColor: '#0369a1', barrelColor: '#082f49', accentColor: '#e0f2fe' },
+                { name: 'Rifle de Antimateria', reqLv: 16, cost: 7850, pattern: 'single', style: 'laser', bulletColor: '#c084fc', glowColor: '#7e22ce', barrelColor: '#2e1065', accentColor: '#f3e8ff' },
+                { name: 'Ráfaga Hiperbólica', reqLv: 17, cost: 8450, pattern: 'spread5', style: 'heavy', bulletColor: '#f472b6', glowColor: '#db2777', barrelColor: '#500724', accentColor: '#fbcfe8' },
+                { name: 'Doble Cañón Astral', reqLv: 17, cost: 9100, pattern: 'doublePlasma', style: 'twin', bulletColor: '#fde047', glowColor: '#ca8a04', barrelColor: '#422006', accentColor: '#fef9c3' },
+                { name: 'Rifle Soberano X9', reqLv: 18, cost: 9800, pattern: 'single', style: 'sniper', bulletColor: '#4ade80', glowColor: '#15803d', barrelColor: '#052e16', accentColor: '#bbf7d0' },
+                { name: 'Aniquilador Supremo X2', reqLv: 18, cost: 10600, pattern: 'doublePlasma', style: 'heavy', bulletColor: '#f43f5e', glowColor: '#be123c', barrelColor: '#4c0519', accentColor: '#ffe4e6' }
+            ];
+
+            const catalog = {};
+            presets.forEach((item, index) => {
+                const id = `weapon_${index + 1}`;
+                const tierFactor = 1 + index * 0.085;
+                catalog[id] = {
+                    id,
+                    slotNumber: index + 1,
+                    name: item.name,
+                    reqLevel: item.reqLv,
+                    cost: item.cost,
+                    cooldownBase: Math.max(0.085, 0.27 - (index % 6) * 0.028),
+                    damageMult: Number(tierFactor.toFixed(2)),
+                    speedMult: Number((1 + (index % 7) * 0.05).toFixed(2)),
+                    pattern: item.pattern,
+                    style: item.style,
+                    bulletColor: item.bulletColor,
+                    glowColor: item.glowColor,
+                    barrelColor: item.barrelColor,
+                    accentColor: item.accentColor
+                };
+            });
+            return catalog;
+        }
+
+        const WEAPON_CATALOG = buildThirtySixWeapons();
+        const WEAPON_LIST = Object.values(WEAPON_CATALOG);
+
+        // Elementos decorativos fijos del escenario con textura de césped y parque táctico
+        const ARENA_PROPS = [
+            { x: 190, y: 150, r: 24, kind: 'crate', angle: 0.25 },
+            { x: 1085, y: 155, r: 26, kind: 'barrel', angle: 0 },
+            { x: 205, y: 565, r: 26, kind: 'barrel', angle: 0 },
+            { x: 1075, y: 560, r: 24, kind: 'crate', angle: -0.32 },
+            { x: 640, y: 110, r: 20, kind: 'lamp', angle: 0 },
+            { x: 640, y: 610, r: 20, kind: 'lamp', angle: 0 },
+            { x: 370, y: 360, r: 16, kind: 'tuft', angle: 0.6 },
+            { x: 910, y: 355, r: 18, kind: 'tuft', angle: -0.5 },
+            { x: 460, y: 180, r: 15, kind: 'flower', angle: 0.2 },
+            { x: 820, y: 540, r: 16, kind: 'flower', angle: -0.3 }
+        ];
+
+        // Overlays y controles
+        const startOverlay = document.getElementById('startOverlay');
+        const gameOverOverlay = document.getElementById('gameOverOverlay');
+        const shopPanel = document.getElementById('shopPanel');
+        const toastBanner = document.getElementById('toastBanner');
+
+        const btnStartGame = document.getElementById('btnStartGame');
+        const btnRestartGame = document.getElementById('btnRestartGame');
+        const btnToggleShop = document.getElementById('btnToggleShop');
+        const btnNextWave = document.getElementById('btnNextWave');
+        const btnNextWaveText = document.getElementById('btnNextWaveText');
+        const btnPauseGame = document.getElementById('btnPauseGame');
+        const btnPauseText = document.getElementById('btnPauseText');
+        const btnSoundToggle = document.getElementById('btnSoundToggle');
+        const soundIcon = document.getElementById('soundIcon');
+        const soundText = document.getElementById('soundText');
+
+        // Estado global del juego
+        const state = {
+            running: false,
+            paused: false,
+            gameOver: false,
+            playerName: '',
+            isRegistered: false,
+            profileId: null,
+            level: 1,
+            xp: 0,
+            xpToNext: 60,
+            superZombieTimer: 40.0,
+            wave: 1,
+            waveInProgress: true,
+            zombiesToSpawn: 0,
+            spawnTimer: 0,
+            intermissionTimer: 0,
+            money: 100,
+            totalMoneyEarned: 100,
+            kills: 0,
+            screenShake: 0,
+            toastTimeout: null,
+            autoSaveTimer: 12,
+            upgrades: {
+                damage: { level: 1, cost: 95, multiplier: 1.48 },
+                fireRate: { level: 1, cost: 115, multiplier: 1.48 },
+                multishot: { level: 1, cost: 225, multiplier: 1.78 },
+                loot: { level: 1, cost: 125, multiplier: 1.52 },
+                heal: { level: 1, cost: 85, multiplier: 1.38 }
+            },
+
+            // Armas y decoraciones compradas/equipadas
+            equippedWeapon: 'weapon_1',
+            ownedWeapons: { weapon_1: true },
+            cosmetics: {
+                playerGoldHelm: false,
+                playerNeonAura: false,
+                zombieTopHat: false,
+                zombiePartyBow: false
+            },
+
+            // Entidades
+            player: {
+                x: WORLD_WIDTH / 2,
+                y: WORLD_HEIGHT / 2,
+                radius: 22,
+                speed: 295,
+                hp: 100,
+                maxHp: 100,
+                angle: 0,
+                fireCooldown: 0,
+                invulnTimer: 0,
+                muzzleFlash: 0
+            },
+
+            bullets: [],
+            zombies: [],
+            moneyPickups: [],
+            particles: [],
+            floatingTexts: [],
+
+            // Entrada de usuario (teclado y puntero/toque)
+            keys: {},
+            touchMove: {
+                active: false,
+                touchId: null,
+                x: 0,
+                y: 0
+            },
+            touchFireHeld: false,
+            pointer: {
+                x: WORLD_WIDTH / 2 + 120,
+                y: WORLD_HEIGHT / 2,
+                isDown: false,
+                activeTouchId: null
+            }
+        };
+
+        // --- 3. NOTIFICACIONES Y ACTUALIZACIÓN DEL HUD ---
+        function showToast(message, tone = 'emerald') {
+            if (!toastBanner) return;
+            const palette = {
+                emerald: 'bg-slate-900/95 border-emerald-400/60 text-emerald-200',
+                amber: 'bg-slate-900/95 border-amber-400/60 text-amber-200',
+                rose: 'bg-slate-900/95 border-rose-500/60 text-rose-200'
+            };
+            toastBanner.className = `pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-20 transition-all duration-300 hud-font text-xs sm:text-sm font-bold px-4 py-1.5 rounded-full shadow-xl whitespace-nowrap opacity-100 translate-y-0 border ${palette[tone] || palette.emerald}`;
+            toastBanner.textContent = message;
+
+            if (state.toastTimeout) {
+                clearTimeout(state.toastTimeout);
+            }
+            state.toastTimeout = setTimeout(() => {
+                toastBanner.classList.remove('opacity-100', 'translate-y-0');
+                toastBanner.classList.add('opacity-0', '-translate-y-2');
+            }, 2400);
+        }
+
+        function getXpRequiredForLevel(currentLv) {
+            // Nivel 1 -> 2 requiere exactamente 60 XP; cada nivel superior exige más XP
+            return Math.round(60 * Math.pow(1.32, currentLv - 1));
+        }
+
+        function grantXp(amount) {
+            if (!amount || amount <= 0 || state.gameOver) return;
+            state.xp += amount;
+            let leveledUp = false;
+
+            while (state.xp >= state.xpToNext) {
+                state.xp -= state.xpToNext;
+                state.level += 1;
+                state.xpToNext = getXpRequiredForLevel(state.level);
+                leveledUp = true;
+
+                // Pequeña recompensa de vida y dinero al subir de nivel
+                state.player.maxHp += 10;
+                state.player.hp = Math.min(state.player.maxHp, state.player.hp + 20);
+                const levelBonus = 30 + state.level * 12;
+                state.money += levelBonus;
+                state.totalMoneyEarned += levelBonus;
+                addFloatingText(state.player.x, state.player.y - 44, `¡NIVEL ${state.level}! +$${levelBonus}`, '#38bdf8');
+            }
+
+            if (leveledUp) {
+                sfx.playUpgrade();
+                const newlyUnlocked = WEAPON_LIST.filter((w) => w.reqLevel === state.level).map((w) => w.name);
+                if (newlyUnlocked.length > 0) {
+                    showToast(`¡Subiste a Nivel ${state.level}! Desbloqueaste: ${newlyUnlocked.slice(0, 2).join(', ')}`, 'amber');
+                } else {
+                    showToast(`¡Subiste a Nivel ${state.level}! Enemigos más fuertes en camino.`, 'emerald');
+                }
+                renderWeaponShopCards();
+            }
+
+            updateHUD();
+        }
+
+        function updateHUD() {
+            hudMoney.textContent = Math.floor(state.money);
+            shopMoneyLabel.textContent = `$${Math.floor(state.money)}`;
+            hudLevel.textContent = state.level;
+            if (hudPlayerName) {
+                hudPlayerName.textContent = state.isRegistered && state.playerName ? state.playerName : 'Invitado';
+            }
+            if (shopLevelLabel) {
+                shopLevelLabel.textContent = `Nv.${state.level}`;
+            }
+            hudXpText.textContent = `${Math.floor(state.xp)}/${state.xpToNext} XP`;
+            const xpPct = Math.max(0, Math.min(100, (state.xp / state.xpToNext) * 100));
+            hudXpBar.style.width = `${xpPct}%`;
+
+            const currentWep = WEAPON_CATALOG[state.equippedWeapon] || WEAPON_CATALOG.weapon_1;
+            if (activeWeaponLabel) {
+                activeWeaponLabel.textContent = currentWep.name;
+            }
+            hudWave.textContent = state.wave;
+            hudHp.textContent = Math.max(0, Math.ceil(state.player.hp));
+            hudMaxHp.textContent = state.player.maxHp;
+            hudKills.textContent = state.kills;
+
+            // Actualizar botones de armas en la tienda
+            document.querySelectorAll('.weapon-btn').forEach((btn) => {
+                const wKey = btn.getAttribute('data-weapon');
+                const wDef = WEAPON_CATALOG[wKey];
+                if (!wDef) return;
+                const isUnlocked = state.level >= wDef.reqLevel;
+                const isOwned = Boolean(state.ownedWeapons[wKey]);
+                const isEquipped = state.equippedWeapon === wKey;
+
+                if (!isUnlocked) {
+                    btn.disabled = true;
+                    btn.className =
+                        'weapon-btn btn-game w-full py-1.5 px-3 rounded-lg bg-slate-800 text-slate-400 font-bold text-xs';
+                    btn.textContent = `🔒 Req. Nv.${wDef.reqLevel}`;
+                } else if (isEquipped) {
+                    btn.disabled = true;
+                    btn.className =
+                        'weapon-btn btn-game w-full py-1.5 px-3 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs';
+                    btn.textContent = '✓ EQUIPADA';
+                } else if (isOwned) {
+                    btn.disabled = state.gameOver;
+                    btn.className =
+                        'weapon-btn btn-game w-full py-1.5 px-3 rounded-lg bg-sky-500 text-slate-950 font-bold text-xs';
+                    btn.textContent = 'EQUIPAR';
+                } else {
+                    btn.disabled = state.money < wDef.cost || state.gameOver;
+                    btn.className =
+                        'weapon-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs';
+                    btn.innerHTML = `Comprar (<span class="wep-cost">$${wDef.cost}</span>)`;
+                }
+            });
+
+            // Actualizar botones de decoraciones
+            const cosmeticPrices = {
+                playerGoldHelm: 190,
+                playerNeonAura: 260,
+                zombieTopHat: 165,
+                zombiePartyBow: 145
+            };
+            document.querySelectorAll('.cosmetic-btn').forEach((btn) => {
+                const cKey = btn.getAttribute('data-cosmetic');
+                const price = cosmeticPrices[cKey] || 150;
+                const active = Boolean(state.cosmetics[cKey]);
+                if (active) {
+                    btn.disabled = state.gameOver;
+                    btn.className =
+                        'cosmetic-btn btn-game w-full py-1.5 px-3 rounded-lg bg-amber-400 text-slate-950 font-bold text-xs';
+                    btn.textContent = '✓ ACTIVO (Quitar)';
+                } else {
+                    btn.disabled = state.money < price || state.gameOver;
+                    btn.className =
+                        'cosmetic-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs';
+                    btn.textContent = `Comprar ($${price})`;
+                }
+            });
+
+            // Actualizar botones de tienda
+            const upg = state.upgrades;
+            document.getElementById('lvlDamage').textContent = `Nv.${upg.damage.level}`;
+            document.getElementById('lvlFireRate').textContent = `Nv.${upg.fireRate.level}`;
+            document.getElementById('lvlMultishot').textContent = `Nv.${upg.multishot.level}`;
+            document.getElementById('lvlLoot').textContent = `Nv.${upg.loot.level}`;
+            document.getElementById('lvlHeal').textContent = `Nv.${upg.heal.level}`;
+
+            document.querySelectorAll('.upgrade-btn').forEach((btn) => {
+                const key = btn.getAttribute('data-upgrade');
+                const item = upg[key];
+                const costSpan = btn.querySelector('.cost-val');
+
+                if (key === 'multishot' && item.level >= 5) {
+                    btn.disabled = true;
+                    btn.textContent = 'MÁXIMO (Nv.5)';
+                    return;
+                }
+
+                if (costSpan) {
+                    costSpan.textContent = `$${item.cost}`;
+                } else {
+                    btn.innerHTML = `Comprar (<span class="cost-val">$${item.cost}</span>)`;
+                }
+
+                btn.disabled = state.money < item.cost || state.gameOver;
+            });
+
+            // Botón de llamar oleada siguiente
+            if (state.waveInProgress) {
+                btnNextWave.disabled = true;
+                btnNextWaveText.textContent = `OLEADA ${state.wave} ACTIVA`;
+            } else {
+                btnNextWave.disabled = !state.running || state.gameOver;
+                const bonus = 15 + state.wave * 5;
+                btnNextWaveText.textContent = `OLEADA ${state.wave + 1} (+$${bonus})`;
+            }
+        }
+
+        // --- 4. RESIZE DEL CANVAS CON ALTA NITIDEZ (DPR) ---
+        function resizeCanvas() {
+            try {
+                const rect = gameWrapper.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const widthPx = Math.max(300, Math.floor(rect.width * dpr));
+                const heightPx = Math.max(180, Math.floor(rect.height * dpr));
+
+                if (canvas.width !== widthPx || canvas.height !== heightPx) {
+                    canvas.width = widthPx;
+                    canvas.height = heightPx;
+                }
+            } catch (err) {
+                console.error('Error al redimensionar canvas:', err);
+            }
+        }
+
+        function clientToWorld(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            if (!rect.width || !rect.height) {
+                return { x: WORLD_WIDTH / 2, y: WORLD_HEIGHT / 2 };
+            }
+            const normX = (clientX - rect.left) / rect.width;
+            const normY = (clientY - rect.top) / rect.height;
+            return {
+                x: Math.max(0, Math.min(WORLD_WIDTH, normX * WORLD_WIDTH)),
+                y: Math.max(0, Math.min(WORLD_HEIGHT, normY * WORLD_HEIGHT))
+            };
+        }
+
+        // --- 5. INICIALIZACIÓN Y CICLO DE OLEADAS ---
+        function resetGameState(preserveRegisteredProgress = false) {
+            state.running = true;
+            state.paused = false;
+            state.gameOver = false;
+            state.superZombieTimer = 40.0;
+            state.screenShake = 0;
+
+            if (!preserveRegisteredProgress || !state.isRegistered) {
+                state.level = 1;
+                state.xp = 0;
+                state.xpToNext = getXpRequiredForLevel(1);
+                state.wave = 1;
+                state.waveInProgress = true;
+                state.zombiesToSpawn = 6;
+                state.spawnTimer = 0.35;
+                state.intermissionTimer = 0;
+                state.money = 100;
+                state.totalMoneyEarned = 100;
+                state.kills = 0;
+                state.equippedWeapon = 'weapon_1';
+                state.ownedWeapons = { weapon_1: true };
+                state.cosmetics = {
+                    playerGoldHelm: false,
+                    playerNeonAura: false,
+                    zombieTopHat: false,
+                    zombiePartyBow: false
+                };
+
+                state.upgrades = {
+                    damage: { level: 1, cost: 95, multiplier: 1.48 },
+                    fireRate: { level: 1, cost: 115, multiplier: 1.48 },
+                    multishot: { level: 1, cost: 225, multiplier: 1.78 },
+                    loot: { level: 1, cost: 125, multiplier: 1.52 },
+                    heal: { level: 1, cost: 85, multiplier: 1.38 }
+                };
+            } else {
+                state.waveInProgress = true;
+                state.zombiesToSpawn = 4 + state.wave * 2;
+                state.spawnTimer = 0.35;
+                state.intermissionTimer = 0;
+            }
+
+            state.player = {
+                x: WORLD_WIDTH / 2,
+                y: WORLD_HEIGHT / 2,
+                radius: 22,
+                speed: 295,
+                hp: 100 + (state.upgrades.heal.level - 1) * 15,
+                maxHp: 100 + (state.upgrades.heal.level - 1) * 15,
+                angle: 0,
+                fireCooldown: 0,
+                invulnTimer: 0,
+                muzzleFlash: 0
+            };
+
+            state.bullets = [];
+            state.zombies = [];
+            state.moneyPickups = [];
+            state.particles = [];
+            state.floatingTexts = [];
+
+            btnPauseText.textContent = 'PAUSAR';
+            gameOverOverlay.classList.add('hidden');
+            startOverlay.classList.add('hidden');
+
+            renderWeaponShopCards();
+            updateHUD();
+            const welcomeName = state.isRegistered && state.playerName ? ` (${state.playerName})` : '';
+            showToast(`¡Oleada ${state.wave} iniciada${welcomeName}!`, 'emerald');
+        }
+
+        function startNextWave(earlyBonus = false) {
+            if (state.gameOver) return;
+
+            if (earlyBonus && !state.waveInProgress) {
+                const bonus = 15 + state.wave * 5;
+                state.money += bonus;
+                state.totalMoneyEarned += bonus;
+                addFloatingText(state.player.x, state.player.y - 38, `+$${bonus} ADELANTO`, '#34d399');
+                sfx.playMoney();
+            }
+
+            state.wave += 1;
+            state.waveInProgress = true;
+            state.zombiesToSpawn = 4 + state.wave * 2;
+            state.spawnTimer = 0.25;
+            state.intermissionTimer = 0;
+
+            updateHUD();
+            showToast(`¡Oleada ${state.wave}! ¡Más zombis y mayores recompensas!`, 'amber');
+        }
+
+        function triggerGameOver() {
+            state.running = false;
+            state.gameOver = true;
+            state.pointer.isDown = false;
+
+            document.getElementById('endWave').textContent = state.wave;
+            document.getElementById('endTotalMoney').textContent = `$${Math.floor(state.totalMoneyEarned)}`;
+            document.getElementById('endKills').textContent = state.kills;
+
+            gameOverOverlay.classList.remove('hidden');
+            updateHUD();
+        }
+
+        // --- 6. CREACIÓN DE ENTIDADES (ZOMBIS, BALAS, DINERO, EFECTOS) ---
+        function spawnZombie(forcedType = null) {
+            // Elegir borde aleatorio fuera de la pantalla
+            const edge = Math.floor(Math.random() * 4);
+            let x = 0;
+            let y = 0;
+            const margin = 36;
+
+            if (edge === 0) {
+                x = Math.random() * WORLD_WIDTH;
+                y = -margin;
+            } else if (edge === 1) {
+                x = WORLD_WIDTH + margin;
+                y = Math.random() * WORLD_HEIGHT;
+            } else if (edge === 2) {
+                x = Math.random() * WORLD_WIDTH;
+                y = WORLD_HEIGHT + margin;
+            } else {
+                x = -margin;
+                y = Math.random() * WORLD_HEIGHT;
+            }
+
+            // Escala de poder según nivel del jugador y oleada
+            const levelHpScale = 1 + (state.level - 1) * 0.28;
+            const waveScale = (1 + (state.wave - 1) * 0.16) * levelHpScale;
+
+            let type = forcedType || 'normal';
+            if (!forcedType) {
+                const roll = Math.random();
+                if (state.level >= 8 && roll > 0.82) {
+                    type = 'mutant';
+                } else if (state.level >= 2 && roll > 0.64) {
+                    type = 'strong';
+                } else if (state.wave >= 2 && roll > 0.36) {
+                    type = 'medium';
+                }
+            }
+
+            const configs = {
+                normal: {
+                    radius: 20,
+                    speed: 78 + Math.min(40, state.wave * 2.5 + state.level * 2),
+                    hp: Math.round(34 * waveScale),
+                    shield: 0,
+                    hasGun: false,
+                    xpReward: 1,
+                    damage: Math.round(12 * (1 + (state.level - 1) * 0.12)),
+                    rewardMin: 12,
+                    rewardMax: 22,
+                    color: '#4ade80',
+                    trim: '#15803d',
+                    label: 'Zombi Normal'
+                },
+                medium: {
+                    radius: 22,
+                    speed: 118 + Math.min(48, state.wave * 3 + state.level * 2.5),
+                    hp: Math.round(62 * waveScale),
+                    shield: 0,
+                    hasGun: false,
+                    xpReward: 3,
+                    damage: Math.round(16 * (1 + (state.level - 1) * 0.14)),
+                    rewardMin: 20,
+                    rewardMax: 34,
+                    color: '#facc15',
+                    trim: '#a16207',
+                    label: 'Zombi Medio'
+                },
+                strong: {
+                    radius: 28,
+                    speed: 68 + Math.min(30, state.wave * 2 + state.level * 2),
+                    hp: Math.round(135 * waveScale),
+                    shield: 0,
+                    hasGun: false,
+                    xpReward: 5,
+                    damage: Math.round(24 * (1 + (state.level - 1) * 0.16)),
+                    rewardMin: 38,
+                    rewardMax: 60,
+                    color: '#f87171',
+                    trim: '#991b1b',
+                    label: 'Zombi Fuerte'
+                },
+                superZombie: {
+                    radius: 32,
+                    speed: 74 + Math.min(35, state.level * 2),
+                    hp: Math.round(260 * waveScale),
+                    shield: Math.round(140 * levelHpScale),
+                    hasGun: true,
+                    xpReward: 8,
+                    damage: Math.round(28 * (1 + (state.level - 1) * 0.16)),
+                    rewardMin: 75,
+                    rewardMax: 115,
+                    color: '#38bdf8',
+                    trim: '#0369a1',
+                    label: 'Super Zombi'
+                },
+                mutant: {
+                    radius: 36,
+                    speed: 98 + Math.min(45, state.level * 2.5),
+                    hp: Math.round(420 * waveScale),
+                    shield: 0,
+                    hasGun: false,
+                    xpReward: 10,
+                    damage: Math.round(36 * (1 + (state.level - 1) * 0.18)),
+                    rewardMin: 110,
+                    rewardMax: 165,
+                    color: '#c084fc',
+                    trim: '#6b21a8',
+                    label: 'Mutante'
+                }
+            };
+
+            const cfg = configs[type];
+            state.zombies.push({
+                id: Math.random().toString(36).slice(2, 9),
+                type,
+                x,
+                y,
+                radius: cfg.radius,
+                speed: cfg.speed,
+                hp: cfg.hp,
+                maxHp: cfg.hp,
+                shield: cfg.shield,
+                maxShield: cfg.shield,
+                hasGun: cfg.hasGun,
+                gunCooldown: 1.8,
+                xpReward: cfg.xpReward,
+                damage: cfg.damage,
+                rewardMin: cfg.rewardMin,
+                rewardMax: cfg.rewardMax,
+                color: cfg.color,
+                trim: cfg.trim,
+                hitFlash: 0,
+                wobble: Math.random() * Math.PI * 2
+            });
+        }
+
+        function fireWeapon() {
+            const p = state.player;
+            const fireRateLevel = state.upgrades.fireRate.level;
+            const damageLevel = state.upgrades.damage.level;
+            const multishotLevel = state.upgrades.multishot.level;
+            const wep = WEAPON_CATALOG[state.equippedWeapon] || WEAPON_CATALOG.weapon_1;
+
+            const cooldownDuration = Math.max(
+                0.075,
+                wep.cooldownBase * Math.pow(0.84, fireRateLevel - 1)
+            );
+            if (p.fireCooldown > 0) return;
+
+            p.fireCooldown = cooldownDuration;
+            p.muzzleFlash = 0.06;
+
+            const baseDamage = (18 + (damageLevel - 1) * 11) * wep.damageMult;
+            const bulletSpeed = 760 * wep.speedMult;
+            const extraFromUpgrade = Math.max(0, multishotLevel - 1);
+
+            const cosA = Math.cos(p.angle);
+            const sinA = Math.sin(p.angle);
+            const perpX = -sinA;
+            const perpY = cosA;
+
+            const gunTipX = p.x + cosA * (p.radius + 14);
+            const gunTipY = p.y + sinA * (p.radius + 14);
+
+            const shotsToCreate = [];
+
+            if (wep.pattern === 'doubleParallel' || wep.pattern === 'doublePlasma') {
+                // Doble disparo paralelo desde dos cañones gemelos
+                const sep = 8.5;
+                shotsToCreate.push({
+                    x: gunTipX + perpX * sep,
+                    y: gunTipY + perpY * sep,
+                    angle: p.angle,
+                    dmgMult: 0.75,
+                    radius: wep.pattern === 'doublePlasma' ? 6.5 : 5
+                });
+                shotsToCreate.push({
+                    x: gunTipX - perpX * sep,
+                    y: gunTipY - perpY * sep,
+                    angle: p.angle,
+                    dmgMult: 0.75,
+                    radius: wep.pattern === 'doublePlasma' ? 6.5 : 5
+                });
+                for (let e = 0; e < extraFromUpgrade; e++) {
+                    const fan = (e % 2 === 0 ? 1 : -1) * 0.12 * Math.ceil((e + 1) / 2);
+                    shotsToCreate.push({
+                        x: gunTipX,
+                        y: gunTipY,
+                        angle: p.angle + fan,
+                        dmgMult: 0.58,
+                        radius: 5
+                    });
+                }
+            } else if (wep.pattern === 'spread3' || wep.pattern === 'spread5') {
+                // Ráfaga en abanico (3 o 5 proyectiles)
+                const baseAngles = wep.pattern === 'spread5' ? [-0.26, -0.13, 0, 0.13, 0.26] : [-0.17, 0, 0.17];
+                const angles = [...baseAngles];
+                for (let e = 0; e < extraFromUpgrade; e++) {
+                    angles.push((e % 2 === 0 ? 1 : -1) * 0.34);
+                }
+                angles.forEach((angOffset) => {
+                    shotsToCreate.push({
+                        x: gunTipX,
+                        y: gunTipY,
+                        angle: p.angle + angOffset,
+                        dmgMult: wep.pattern === 'spread5' ? 0.52 : 0.62,
+                        radius: 5.5
+                    });
+                });
+            } else {
+                // Disparo único base + mejoras de balas múltiples
+                const totalCount = 1 + extraFromUpgrade;
+                const spreadStep = 0.11;
+                for (let i = 0; i < totalCount; i++) {
+                    const offsetIndex = i - (totalCount - 1) / 2;
+                    shotsToCreate.push({
+                        x: gunTipX,
+                        y: gunTipY,
+                        angle: p.angle + offsetIndex * spreadStep,
+                        dmgMult: totalCount > 1 ? 0.78 : 1.0,
+                        radius: totalCount > 1 ? 5 : 6
+                    });
+                }
+            }
+
+            shotsToCreate.forEach((s) => {
+                state.bullets.push({
+                    x: s.x,
+                    y: s.y,
+                    vx: Math.cos(s.angle) * bulletSpeed,
+                    vy: Math.sin(s.angle) * bulletSpeed,
+                    radius: s.radius,
+                    damage: Math.max(6, baseDamage * s.dmgMult),
+                    color: wep.bulletColor,
+                    glow: wep.glowColor,
+                    fromEnemy: false,
+                    life: 1.35
+                });
+            });
+
+            sfx.playShoot();
+        }
+
+        function spawnMoneyPickup(x, y, baseAmount) {
+            const lootBonus = 1 + (state.upgrades.loot.level - 1) * 0.2;
+            const finalAmount = Math.max(5, Math.round(baseAmount * lootBonus));
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 45 + Math.random() * 85;
+
+            state.moneyPickups.push({
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                amount: finalAmount,
+                radius: 14,
+                age: 0,
+                maxAge: 22,
+                bobPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnParticles(x, y, color, count = 8, speedMax = 180) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 30 + Math.random() * speedMax;
+                state.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: 2.5 + Math.random() * 4,
+                    color,
+                    life: 0.25 + Math.random() * 0.35,
+                    maxLife: 0.6
+                });
+            }
+        }
+
+        function addFloatingText(x, y, text, color = '#4ade80') {
+            state.floatingTexts.push({
+                x,
+                y,
+                vy: -48,
+                text,
+                color,
+                life: 0.95,
+                maxLife: 0.95
+            });
+        }
+
+        // --- 7. LÓGICA DE ACTUALIZACIÓN (FÍSICA, IA Y COLISIONES) ---
+        function updateGame(dt) {
+            if (!state.running || state.paused || state.gameOver) return;
+
+            const p = state.player;
+
+            // Reducir sacudida de cámara
+            if (state.screenShake > 0) {
+                state.screenShake = Math.max(0, state.screenShake - dt * 28);
+            }
+
+            // Movimiento del jugador por teclado (WASD / Flechas)
+            let moveX = 0;
+            let moveY = 0;
+            if (state.keys['KeyW'] || state.keys['ArrowUp']) moveY -= 1;
+            if (state.keys['KeyS'] || state.keys['ArrowDown']) moveY += 1;
+            if (state.keys['KeyA'] || state.keys['ArrowLeft']) moveX -= 1;
+            if (state.keys['KeyD'] || state.keys['ArrowRight']) moveX += 1;
+
+            // Combinar entrada del joystick táctil en teléfono
+            if (state.touchMove.active) {
+                moveX += state.touchMove.x;
+                moveY += state.touchMove.y;
+            }
+
+            if (moveX !== 0 || moveY !== 0) {
+                const len = Math.hypot(moveX, moveY);
+                if (len > 1) {
+                    moveX /= len;
+                    moveY /= len;
+                }
+                p.x += moveX * p.speed * dt;
+                p.y += moveY * p.speed * dt;
+                if (!state.pointer.activeTouchId && !state.pointer.isDown && Math.hypot(moveX, moveY) > 0.15) {
+                    p.angle = Math.atan2(moveY, moveX);
+                }
+            }
+
+            // Mantener al jugador dentro de los límites jugables del escenario
+            const pad = p.radius + 10;
+            p.x = Math.max(pad, Math.min(WORLD_WIDTH - pad, p.x));
+            p.y = Math.max(pad, Math.min(WORLD_HEIGHT - pad, p.y));
+
+            // Orientar el jugador hacia el puntero o mirilla
+            if (state.pointer.isDown || state.pointer.activeTouchId !== null || (!state.touchMove.active && (moveX !== 0 || moveY !== 0))) {
+                p.angle = Math.atan2(state.pointer.y - p.y, state.pointer.x - p.x);
+            }
+
+            // Guardado periódico en la nube si el jugador está registrado
+            if (state.isRegistered && state.profileId) {
+                state.autoSaveTimer -= dt;
+                if (state.autoSaveTimer <= 0) {
+                    state.autoSaveTimer = 15;
+                    savePlayerProgress(false);
+                }
+            }
+
+            // Actualizar temporizadores de disparo e invulnerabilidad
+            if (p.fireCooldown > 0) p.fireCooldown = Math.max(0, p.fireCooldown - dt);
+            if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+            if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - dt);
+
+            // Disparar automáticamente mientras se mantiene presionado ratón, toque o botón FUEGO
+            if (state.pointer.isDown || state.touchFireHeld) {
+                fireWeapon();
+            }
+
+            // Generación periódica de Super Zombi (1 cada 40 segundos a partir de Nivel 4)
+            if (state.level >= 4) {
+                state.superZombieTimer -= dt;
+                if (state.superZombieTimer <= 0) {
+                    spawnZombie('superZombie');
+                    state.superZombieTimer = 40.0;
+                    showToast('¡Ha aparecido un Super Zombi con escudo y arma!', 'amber');
+                }
+            }
+
+            // Control de oleadas y generación de zombis (máximo 2 zombis cada 10 segundos)
+            if (state.waveInProgress) {
+                if (state.zombiesToSpawn > 0) {
+                    state.spawnTimer -= dt;
+                    if (state.spawnTimer <= 0) {
+                        const batchCount = Math.min(2, state.zombiesToSpawn);
+                        for (let s = 0; s < batchCount; s++) {
+                            spawnZombie();
+                        }
+                        state.zombiesToSpawn -= batchCount;
+                        state.spawnTimer = 10.0;
+                    }
+                } else if (state.zombies.length === 0) {
+                    state.waveInProgress = false;
+                    state.intermissionTimer = 4.0;
+                    const waveClearBonus = 25 + state.wave * 10;
+                    state.money += waveClearBonus;
+                    state.totalMoneyEarned += waveClearBonus;
+                    addFloatingText(state.player.x, state.player.y - 36, `OLEADA COMPLETA +$${waveClearBonus}`, '#fde047');
+                    showToast(`¡Oleada ${state.wave} completada! +$${waveClearBonus} de bonificación.`, 'emerald');
+                    updateHUD();
+                }
+            } else {
+                state.intermissionTimer -= dt;
+                if (state.intermissionTimer <= 0) {
+                    startNextWave(false);
+                }
+            }
+
+            // Actualizar balas y colisiones (proyectiles del jugador y de Super Zombis)
+            for (let i = state.bullets.length - 1; i >= 0; i--) {
+                const b = state.bullets[i];
+                b.x += b.vx * dt;
+                b.y += b.vy * dt;
+                b.life -= dt;
+
+                if (
+                    b.life <= 0 ||
+                    b.x < -30 ||
+                    b.x > WORLD_WIDTH + 30 ||
+                    b.y < -30 ||
+                    b.y > WORLD_HEIGHT + 30
+                ) {
+                    state.bullets.splice(i, 1);
+                    continue;
+                }
+
+                if (b.fromEnemy) {
+                    const distP = Math.hypot(b.x - p.x, b.y - p.y);
+                    if (distP <= b.radius + p.radius) {
+                        if (p.invulnTimer <= 0) {
+                            p.hp -= b.damage;
+                            p.invulnTimer = 0.5;
+                            state.screenShake = Math.max(state.screenShake, 7);
+                            sfx.playPlayerHurt();
+                            addFloatingText(p.x, p.y - 26, `-${Math.round(b.damage)} HP`, '#f87171');
+                            updateHUD();
+                            if (p.hp <= 0) {
+                                state.bullets.splice(i, 1);
+                                triggerGameOver();
+                                return;
+                            }
+                        }
+                        state.bullets.splice(i, 1);
+                    }
+                    continue;
+                }
+
+                let hitZombie = false;
+                for (let j = state.zombies.length - 1; j >= 0; j--) {
+                    const z = state.zombies[j];
+                    const dist = Math.hypot(b.x - z.x, b.y - z.y);
+                    if (dist <= b.radius + z.radius) {
+                        hitZombie = true;
+                        z.hitFlash = 0.08;
+
+                        // Si el Super Zombi tiene escudo activo, se destruye antes de dañar su vida
+                        if (z.shield > 0) {
+                            z.shield -= b.damage;
+                            spawnParticles(b.x, b.y, '#38bdf8', 5, 130);
+                            if (z.shield <= 0) {
+                                const overflow = Math.abs(z.shield);
+                                z.shield = 0;
+                                z.hp -= overflow;
+                                addFloatingText(z.x, z.y - z.radius - 16, '¡ESCUDO ROTO!', '#7dd3fc');
+                            }
+                        } else {
+                            z.hp -= b.damage;
+                        }
+
+                        // Pequeño retroceso al zombi
+                        const bAngle = Math.atan2(b.vy, b.vx);
+                        z.x += Math.cos(bAngle) * (z.type === 'mutant' ? 3 : 7);
+                        z.y += Math.sin(bAngle) * (z.type === 'mutant' ? 3 : 7);
+
+                        spawnParticles(b.x, b.y, z.color, 4, 120);
+
+                        if (z.hp <= 0) {
+                            // Zombi eliminado -> suelta dinero, otorga XP exacta y suma baja
+                            state.kills += 1;
+                            grantXp(z.xpReward);
+                            sfx.playZombieDie();
+                            spawnParticles(z.x, z.y, z.color, 14, 220);
+
+                            const payout =
+                                z.rewardMin +
+                                Math.floor(Math.random() * (z.rewardMax - z.rewardMin + 1));
+                            spawnMoneyPickup(z.x, z.y, payout);
+
+                            // Explosión mutante si es un Mutante
+                            if (z.type === 'mutant') {
+                                state.screenShake = Math.max(state.screenShake, 9);
+                                spawnParticles(z.x, z.y, '#d8b4fe', 20, 260);
+                                const dPlayer = Math.hypot(p.x - z.x, p.y - z.y);
+                                if (dPlayer <= 115 && p.invulnTimer <= 0) {
+                                    p.hp -= Math.round(z.damage * 0.65);
+                                    p.invulnTimer = 0.55;
+                                    sfx.playPlayerHurt();
+                                    addFloatingText(p.x, p.y - 26, `-${Math.round(z.damage * 0.65)} HP`, '#f87171');
+                                }
+                            }
+
+                            state.zombies.splice(j, 1);
+                            updateHUD();
+                        } else {
+                            sfx.playHit();
+                        }
+                        break;
+                    }
+                }
+
+                if (hitZombie) {
+                    state.bullets.splice(i, 1);
+                }
+            }
+
+            // Actualizar zombis y colisión con el jugador
+            for (let i = state.zombies.length - 1; i >= 0; i--) {
+                const z = state.zombies[i];
+                const angleToPlayer = Math.atan2(p.y - z.y, p.x - z.x);
+                z.x += Math.cos(angleToPlayer) * z.speed * dt;
+                z.y += Math.sin(angleToPlayer) * z.speed * dt;
+                z.wobble += dt * 7;
+                if (z.hitFlash > 0) z.hitFlash = Math.max(0, z.hitFlash - dt);
+
+                // El Super Zombi dispara proyectiles con su arma cada cierto intervalo
+                if (z.hasGun) {
+                    z.gunCooldown -= dt;
+                    if (z.gunCooldown <= 0) {
+                        z.gunCooldown = 2.2;
+                        const aimAng = Math.atan2(p.y - z.y, p.x - z.x);
+                        state.bullets.push({
+                            x: z.x + Math.cos(aimAng) * (z.radius + 10),
+                            y: z.y + Math.sin(aimAng) * (z.radius + 10),
+                            vx: Math.cos(aimAng) * 340,
+                            vy: Math.sin(aimAng) * 340,
+                            radius: 6,
+                            damage: Math.max(10, Math.round(z.damage * 0.55)),
+                            color: '#f87171',
+                            glow: '#ef4444',
+                            fromEnemy: true,
+                            life: 2.2
+                        });
+                    }
+                }
+
+                // Separación suave entre zombis para que no se apilen en un solo punto
+                for (let k = i - 1; k >= 0; k--) {
+                    const other = state.zombies[k];
+                    const dx = z.x - other.x;
+                    const dy = z.y - other.y;
+                    const dist = Math.hypot(dx, dy);
+                    const minSep = z.radius + other.radius;
+                    if (dist > 0 && dist < minSep) {
+                        const push = (minSep - dist) * 0.45;
+                        const nx = dx / dist;
+                        const ny = dy / dist;
+                        z.x += nx * push;
+                        z.y += ny * push;
+                        other.x -= nx * push;
+                        other.y -= ny * push;
+                    }
+                }
+
+                // Daño al jugador al contactar
+                const distToPlayer = Math.hypot(p.x - z.x, p.y - z.y);
+                if (distToPlayer < p.radius + z.radius) {
+                    if (p.invulnTimer <= 0) {
+                        p.hp -= z.damage;
+                        p.invulnTimer = 0.65;
+                        state.screenShake = Math.max(state.screenShake, 9);
+                        sfx.playPlayerHurt();
+                        addFloatingText(p.x, p.y - 28, `-${z.damage} HP`, '#f87171');
+
+                        // Empujar zombi ligeramente tras golpear
+                        z.x -= Math.cos(angleToPlayer) * 28;
+                        z.y -= Math.sin(angleToPlayer) * 28;
+
+                        updateHUD();
+                        if (p.hp <= 0) {
+                            triggerGameOver();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Actualizar billetes / dinero en el suelo y recolección
+            const magnetRadius = 78 + (state.upgrades.loot.level - 1) * 38;
+            for (let i = state.moneyPickups.length - 1; i >= 0; i--) {
+                const m = state.moneyPickups[i];
+                m.age += dt;
+                m.bobPhase += dt * 5;
+
+                // Fricción inicial al caer
+                m.vx *= Math.pow(0.08, dt);
+                m.vy *= Math.pow(0.08, dt);
+
+                const dx = p.x - m.x;
+                const dy = p.y - m.y;
+                const dist = Math.hypot(dx, dy);
+
+                // Efecto imán cuando el jugador se acerca
+                if (dist < magnetRadius && dist > 1) {
+                    const pullStrength = 340 + (magnetRadius - dist) * 3.5;
+                    m.x += (dx / dist) * pullStrength * dt;
+                    m.y += (dy / dist) * pullStrength * dt;
+                } else {
+                    m.x += m.vx * dt;
+                    m.y += m.vy * dt;
+                }
+
+                // Mantener dentro del campo
+                m.x = Math.max(24, Math.min(WORLD_WIDTH - 24, m.x));
+                m.y = Math.max(24, Math.min(WORLD_HEIGHT - 24, m.y));
+
+                // Recoger dinero
+                if (dist <= p.radius + m.radius + 6) {
+                    state.money += m.amount;
+                    state.totalMoneyEarned += m.amount;
+                    sfx.playMoney();
+                    spawnParticles(m.x, m.y, '#4ade80', 7, 110);
+                    addFloatingText(m.x, m.y - 14, `+$${m.amount}`, '#86efac');
+                    state.moneyPickups.splice(i, 1);
+                    updateHUD();
+                    continue;
+                }
+
+                if (m.age >= m.maxAge) {
+                    state.moneyPickups.splice(i, 1);
+                }
+            }
+
+            // Actualizar partículas
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.vx *= Math.pow(0.15, dt);
+                pt.vy *= Math.pow(0.15, dt);
+                pt.life -= dt;
+                if (pt.life <= 0) {
+                    state.particles.splice(i, 1);
+                }
+            }
+
+            // Actualizar textos flotantes
+            for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = state.floatingTexts[i];
+                ft.y += ft.vy * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) {
+                    state.floatingTexts.splice(i, 1);
+                }
+            }
+        }
+
+        // --- 8. RENDERIZADO 2D EN EL CANVAS ---
+        function drawArenaBackground() {
+            // Suelo de césped con degradado natural y textura de pasto
+            const floorGrad = ctx.createRadialGradient(
+                WORLD_WIDTH / 2,
+                WORLD_HEIGHT / 2,
+                70,
+                WORLD_WIDTH / 2,
+                WORLD_HEIGHT / 2,
+                WORLD_WIDTH * 0.78
+            );
+            floorGrad.addColorStop(0, '#236b38');
+            floorGrad.addColorStop(0.65, '#195229');
+            floorGrad.addColorStop(1, '#0f361b');
+            ctx.fillStyle = floorGrad;
+            ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+            // Franjas de césped cortado alternadas
+            ctx.fillStyle = 'rgba(74, 222, 128, 0.05)';
+            for (let y = 0; y < WORLD_HEIGHT; y += 90) {
+                if ((y / 90) % 2 === 0) {
+                    ctx.fillRect(0, y, WORLD_WIDTH, 45);
+                }
+            }
+
+            // Motas de hierba distribuidas por todo el césped
+            ctx.strokeStyle = 'rgba(134, 239, 172, 0.16)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            for (let gx = 36; gx < WORLD_WIDTH - 24; gx += 72) {
+                for (let gy = 36; gy < WORLD_HEIGHT - 24; gy += 72) {
+                    const jx = gx + ((gy * 13) % 19) - 9;
+                    const jy = gy + ((gx * 7) % 17) - 8;
+                    ctx.moveTo(jx, jy);
+                    ctx.lineTo(jx - 3, jy - 6);
+                    ctx.moveTo(jx, jy);
+                    ctx.lineTo(jx + 3, jy - 5);
+                }
+            }
+            ctx.stroke();
+
+            // Marcas viales / líneas de zona segura en el centro
+            ctx.save();
+            ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([14, 10]);
+            ctx.beginPath();
+            ctx.arc(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 125, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.12)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([8, 12]);
+            ctx.beginPath();
+            ctx.arc(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 235, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            // Decoraciones ambientales: cajas militares, barriles, farolas y grietas
+            ARENA_PROPS.forEach((prop) => {
+                ctx.save();
+                ctx.translate(prop.x, prop.y);
+                ctx.rotate(prop.angle);
+
+                if (prop.kind === 'crate') {
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                    ctx.fillRect(-prop.r + 4, -prop.r + 6, prop.r * 2, prop.r * 2);
+
+                    const crateGrad = ctx.createLinearGradient(-prop.r, -prop.r, prop.r, prop.r);
+                    crateGrad.addColorStop(0, '#57432e');
+                    crateGrad.addColorStop(1, '#332518');
+                    ctx.fillStyle = crateGrad;
+                    ctx.strokeStyle = '#856544';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.roundRect(-prop.r, -prop.r, prop.r * 2, prop.r * 2, 5);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Listones diagonales de madera
+                    ctx.strokeStyle = 'rgba(231, 198, 151, 0.28)';
+                    ctx.beginPath();
+                    ctx.moveTo(-prop.r + 5, -prop.r + 5);
+                    ctx.lineTo(prop.r - 5, prop.r - 5);
+                    ctx.stroke();
+                } else if (prop.kind === 'barrel') {
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+                    ctx.beginPath();
+                    ctx.arc(4, 6, prop.r, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    const barrelGrad = ctx.createRadialGradient(-6, -6, 3, 0, 0, prop.r);
+                    barrelGrad.addColorStop(0, '#dc2626');
+                    barrelGrad.addColorStop(1, '#450a0a');
+                    ctx.fillStyle = barrelGrad;
+                    ctx.strokeStyle = '#f87171';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, prop.r, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    // Franja central de peligro
+                    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, prop.r * 0.52, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else if (prop.kind === 'lamp') {
+                    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 72);
+                    glow.addColorStop(0, 'rgba(254, 240, 138, 0.22)');
+                    glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+                    ctx.fillStyle = glow;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 72, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#334155';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (prop.kind === 'tuft') {
+                    ctx.strokeStyle = 'rgba(134, 239, 172, 0.45)';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(-6, 4);
+                    ctx.lineTo(-9, -7);
+                    ctx.moveTo(0, 4);
+                    ctx.lineTo(0, -10);
+                    ctx.moveTo(6, 4);
+                    ctx.lineTo(9, -7);
+                    ctx.stroke();
+                } else if (prop.kind === 'flower') {
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fbcfe8';
+                    ctx.beginPath();
+                    ctx.arc(0, -6, 3, 0, Math.PI * 2);
+                    ctx.arc(0, 6, 3, 0, Math.PI * 2);
+                    ctx.arc(-6, 0, 3, 0, Math.PI * 2);
+                    ctx.arc(6, 0, 3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+
+            // Borde perimetral con franjas de contención
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+            ctx.lineWidth = 6;
+            ctx.strokeRect(3, 3, WORLD_WIDTH - 6, WORLD_HEIGHT - 6);
+        }
+
+        function drawMoneyPickups() {
+            state.moneyPickups.forEach((m) => {
+                const bobY = Math.sin(m.bobPhase) * 3;
+                const blinkAlpha = m.age > m.maxAge - 4 ? 0.45 + 0.55 * Math.sin(m.age * 16) : 1;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0.2, blinkAlpha);
+                ctx.translate(m.x, m.y + bobY);
+
+                // Resplandor verde de dinero
+                ctx.fillStyle = 'rgba(74, 222, 128, 0.22)';
+                ctx.beginPath();
+                ctx.arc(0, 0, m.radius + 5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Billete estilizado
+                ctx.fillStyle = '#16a34a';
+                ctx.strokeStyle = '#bbf7d0';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-13, -8, 26, 16, 4);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ecfdf5';
+                ctx.font = 'bold 11px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('$', 0, 0.5);
+
+                ctx.restore();
+            });
+        }
+
+        function drawBullets() {
+            state.bullets.forEach((b) => {
+                ctx.save();
+                ctx.translate(b.x, b.y);
+                const ang = Math.atan2(b.vy, b.vx);
+                ctx.rotate(ang);
+
+                ctx.shadowColor = b.glow || b.color;
+                ctx.shadowBlur = 10;
+                ctx.fillStyle = b.color;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, b.radius * 1.6, b.radius * 0.85, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function drawZombies() {
+            const p = state.player;
+            state.zombies.forEach((z) => {
+                const angle = Math.atan2(p.y - z.y, p.x - z.x);
+                const sway = Math.sin(z.wobble) * 0.14;
+
+                ctx.save();
+                ctx.translate(z.x, z.y);
+
+                // Sombra en el césped
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+                ctx.beginPath();
+                ctx.ellipse(2, z.radius * 0.85, z.radius * 0.92, z.radius * 0.44, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.save();
+                ctx.rotate(angle + sway);
+
+                // Brazos extendidos del zombi
+                const armReach = z.radius + 9;
+                ctx.strokeStyle = z.hitFlash > 0 ? '#ffffff' : z.trim;
+                ctx.lineWidth = Math.max(4, z.radius * 0.24);
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(z.radius * 0.2, -z.radius * 0.65);
+                ctx.lineTo(armReach, -z.radius * 0.45);
+                ctx.moveTo(z.radius * 0.2, z.radius * 0.65);
+                ctx.lineTo(armReach, z.radius * 0.45);
+                ctx.stroke();
+
+                // Arma visible en el Super Zombi
+                if (z.hasGun) {
+                    ctx.fillStyle = '#1e293b';
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.roundRect(z.radius * 0.3, -4, z.radius * 0.95, 8, 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                // Cuerpo del zombi con sombreado y efecto de impacto
+                const bodyGrad = ctx.createRadialGradient(-z.radius * 0.25, -z.radius * 0.25, 3, 0, 0, z.radius);
+                if (z.hitFlash > 0) {
+                    bodyGrad.addColorStop(0, '#ffffff');
+                    bodyGrad.addColorStop(1, '#cbd5e1');
+                } else {
+                    bodyGrad.addColorStop(0, z.color);
+                    bodyGrad.addColorStop(0.78, z.trim);
+                    bodyGrad.addColorStop(1, '#090d16');
+                }
+
+                ctx.fillStyle = bodyGrad;
+                ctx.strokeStyle = z.type === 'mutant' ? '#e879f9' : '#090d16';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, z.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Ojos brillantes orientados hacia el objetivo
+                ctx.fillStyle = z.type === 'mutant' ? '#fef08a' : '#ef4444';
+                ctx.beginPath();
+                ctx.arc(z.radius * 0.45, -z.radius * 0.28, Math.max(2.5, z.radius * 0.13), 0, Math.PI * 2);
+                ctx.arc(z.radius * 0.45, z.radius * 0.28, Math.max(2.5, z.radius * 0.13), 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+
+                // Decoraciones compradas en la tienda para los zombis
+                if (state.cosmetics.zombieTopHat) {
+                    ctx.fillStyle = '#0f172a';
+                    ctx.strokeStyle = '#e2e8f0';
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.ellipse(0, -z.radius * 0.65, z.radius * 0.58, 4.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.fillRect(-z.radius * 0.34, -z.radius * 0.65 - 11, z.radius * 0.68, 11);
+                }
+
+                if (state.cosmetics.zombiePartyBow) {
+                    ctx.fillStyle = '#f472b6';
+                    ctx.beginPath();
+                    ctx.moveTo(0, -z.radius * 0.72);
+                    ctx.lineTo(-9, -z.radius * 0.72 - 6);
+                    ctx.lineTo(-9, -z.radius * 0.72 + 5);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(0, -z.radius * 0.72);
+                    ctx.lineTo(9, -z.radius * 0.72 - 6);
+                    ctx.lineTo(9, -z.radius * 0.72 + 5);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                // Escudo energético circular para el Super Zombi mientras tenga escudo
+                if (z.shield > 0) {
+                    ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+                    ctx.lineWidth = 3.5;
+                    ctx.setLineDash([8, 5]);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, z.radius + 7, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                // Barra de vida (y de escudo si aplica) sobre el zombi
+                const barW = Math.max(30, z.radius * 1.7);
+                const barY = -z.radius - (z.shield > 0 ? 18 : 12);
+                const hpPct = Math.max(0, Math.min(1, z.hp / z.maxHp));
+
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                ctx.fillRect(-barW / 2, barY, barW, 5);
+                ctx.fillStyle = z.type === 'mutant' ? '#c084fc' : '#ef4444';
+                ctx.fillRect(-barW / 2, barY, barW * hpPct, 5);
+
+                if (z.shield > 0 && z.maxShield > 0) {
+                    const shPct = Math.max(0, Math.min(1, z.shield / z.maxShield));
+                    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+                    ctx.fillRect(-barW / 2, barY - 5, barW, 4);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(-barW / 2, barY - 5, barW * shPct, 4);
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function drawPlayer() {
+            const p = state.player;
+            const wep = WEAPON_CATALOG[state.equippedWeapon] || WEAPON_CATALOG.weapon_1;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+
+            // Aura neón opcional si está comprada en la tienda
+            if (state.cosmetics.playerNeonAura) {
+                const auraPulse = 0.45 + 0.25 * Math.sin(performance.now() * 0.008);
+                ctx.strokeStyle = `rgba(34, 211, 238, ${auraPulse})`;
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(0, 0, p.radius + 9, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Sombra en el suelo
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+            ctx.beginPath();
+            ctx.ellipse(2, p.radius * 0.85, p.radius * 0.95, p.radius * 0.45, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.rotate(p.angle);
+
+            // Diseño visual distinto según el tipo de arma equipada
+            ctx.fillStyle = wep.barrelColor;
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+            if (wep.style === 'twin') {
+                ctx.fillRect(p.radius * 0.2, -11, 22, 6);
+                ctx.fillRect(p.radius * 0.2, 5, 22, 6);
+            } else if (wep.style === 'sniper' || wep.style === 'laser') {
+                ctx.fillRect(p.radius * 0.2, -4, 32, 8);
+            } else if (wep.style === 'heavy' || wep.style === 'shotgun') {
+                ctx.fillRect(p.radius * 0.2, -6.5, 26, 13);
+            } else {
+                ctx.fillRect(p.radius * 0.2, -4.5, 22, 9);
+            }
+
+            // Destello al disparar
+            if (p.muzzleFlash > 0) {
+                ctx.fillStyle = wep.bulletColor;
+                ctx.beginPath();
+                ctx.arc(p.radius + 24, 0, 9, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Cuerpo y casco del cazador
+            const blink = p.invulnTimer > 0 && Math.floor(p.invulnTimer * 20) % 2 === 0;
+            const bodyGrad = ctx.createRadialGradient(-5, -5, 3, 0, 0, p.radius);
+            if (blink) {
+                bodyGrad.addColorStop(0, '#ffffff');
+                bodyGrad.addColorStop(1, '#94a3b8');
+            } else if (state.cosmetics.playerGoldHelm) {
+                bodyGrad.addColorStop(0, '#fde047');
+                bodyGrad.addColorStop(0.75, '#ca8a04');
+                bodyGrad.addColorStop(1, '#422006');
+            } else {
+                bodyGrad.addColorStop(0, '#38bdf8');
+                bodyGrad.addColorStop(0.75, '#0284c7');
+                bodyGrad.addColorStop(1, '#082f49');
+            }
+
+            ctx.fillStyle = bodyGrad;
+            ctx.strokeStyle = wep.accentColor || '#e0f2fe';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Visera táctica frontal
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.roundRect(p.radius * 0.25, -8, 10, 16, 4);
+            ctx.fill();
+
+            ctx.restore();
+
+            // Nombre del jugador registrado encima del personaje
+            if (state.isRegistered && state.playerName) {
+                ctx.save();
+                ctx.font = 'bold 14px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                const labelY = p.y - p.radius - 14;
+                const textW = ctx.measureText(state.playerName).width + 14;
+                ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+                ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.roundRect(p.x - textW / 2, labelY - 18, textW, 20, 7);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#e0f2fe';
+                ctx.fillText(state.playerName, p.x, labelY - 2);
+                ctx.restore();
+            }
+
+            // Mirilla táctica en la posición del puntero
+            ctx.save();
+            ctx.translate(state.pointer.x, state.pointer.y);
+            ctx.strokeStyle = state.pointer.isDown ? '#facc15' : 'rgba(248, 250, 252, 0.75)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, 0, 11, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(-16, 0);
+            ctx.lineTo(-6, 0);
+            ctx.moveTo(6, 0);
+            ctx.lineTo(16, 0);
+            ctx.moveTo(0, -16);
+            ctx.lineTo(0, -6);
+            ctx.moveTo(0, 6);
+            ctx.lineTo(0, 16);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawParticlesAndTexts() {
+            state.particles.forEach((pt) => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+                ctx.fillStyle = pt.color;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            state.floatingTexts.forEach((ft) => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+                ctx.font = 'bold 16px "Chakra Petch", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#090d16';
+                ctx.fillText(ft.text, ft.x + 1.5, ft.y + 1.5);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+        }
+
+        function drawPauseBanner() {
+            if (!state.paused || state.gameOver || !state.running) return;
+            ctx.save();
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.65)';
+            ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 44px "Chakra Petch", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('JUEGO EN PAUSA', WORLD_WIDTH / 2, WORLD_HEIGHT / 2 - 12);
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '600 18px "Inter", sans-serif';
+            ctx.fillText('Presiona PAUSAR o ESPACIO para continuar', WORLD_WIDTH / 2, WORLD_HEIGHT / 2 + 28);
+            ctx.restore();
+        }
+
+        function renderGame() {
+            ctx.save();
+            // Escalar coordenadas lógicas (1280x720) al tamaño real del canvas
+            const scaleX = canvas.width / WORLD_WIDTH;
+            const scaleY = canvas.height / WORLD_HEIGHT;
+            ctx.scale(scaleX, scaleY);
+
+            // Aplicar sacudida de cámara si existe
+            if (state.screenShake > 0) {
+                const sx = (Math.random() - 0.5) * state.screenShake * 1.4;
+                const sy = (Math.random() - 0.5) * state.screenShake * 1.4;
+                ctx.translate(sx, sy);
+            }
+
+            drawArenaBackground();
+            drawMoneyPickups();
+            drawZombies();
+            drawBullets();
+            drawPlayer();
+            drawParticlesAndTexts();
+            drawPauseBanner();
+
+            ctx.restore();
+        }
+
+        // --- 9. BUCLE PRINCIPAL DE ANIMACIÓN ---
+        let lastTime = 0;
+        function gameLoop(timestamp) {
+            try {
+                if (!lastTime) lastTime = timestamp;
+                const rawDt = (timestamp - lastTime) / 1000;
+                lastTime = timestamp;
+                // Limitar delta time para evitar saltos bruscos al cambiar de pestaña
+                const dt = Math.min(rawDt, 0.05);
+
+                updateGame(dt);
+                renderGame();
+            } catch (err) {
+                console.error('Error en el bucle del juego:', err);
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- 10. COMPRAS EN LA TIENDA ---
+        function renderWeaponShopCards() {
+            const container = document.getElementById('shopWeaponsSection');
+            if (!container) return;
+
+            const badgeColors = {
+                single: 'bg-sky-950 text-sky-300 border-sky-500/30',
+                doubleParallel: 'bg-amber-950 text-amber-300 border-amber-500/30',
+                doublePlasma: 'bg-fuchsia-950 text-fuchsia-300 border-fuchsia-500/30',
+                spread3: 'bg-orange-950 text-orange-300 border-orange-500/30',
+                spread5: 'bg-rose-950 text-rose-300 border-rose-500/30'
+            };
+
+            const badgeLabels = {
+                single: 'PRECISIÓN',
+                doubleParallel: 'DOBLE TIRO',
+                doublePlasma: 'DOBLE LÁSER',
+                spread3: 'RÁFAGA 3X',
+                spread5: 'RÁFAGA 5X'
+            };
+
+            container.innerHTML = WEAPON_LIST.map((w) => {
+                const bCls = badgeColors[w.pattern] || badgeColors.single;
+                const bLbl = badgeLabels[w.pattern] || 'ESTÁNDAR';
+                return `
+                    <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 flex flex-col justify-between gap-2">
+                        <div>
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="font-bold text-xs text-white truncate">#${w.slotNumber} ${w.name}</span>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full border font-bold shrink-0 ${bCls}">${bLbl}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-1">
+                                Desbloqueo: <b class="text-cyan-300">Nv.${w.reqLevel}</b> · Daño x${w.damageMult}
+                            </p>
+                        </div>
+                        <button data-weapon="${w.id}" class="weapon-btn btn-game w-full py-1.5 px-3 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs">
+                            Comprar ($${w.cost})
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            container.querySelectorAll('.weapon-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const wKey = btn.getAttribute('data-weapon');
+                    buyWeapon(wKey);
+                });
+            });
+        }
+
+        function buyWeapon(wKey) {
+            if (!state.running || state.gameOver) return;
+            const wDef = WEAPON_CATALOG[wKey];
+            if (!wDef) return;
+
+            if (state.level < wDef.reqLevel) {
+                showToast(`¡Necesitas ser Nivel ${wDef.reqLevel} para desbloquear ${wDef.name}!`, 'amber');
+                return;
+            }
+
+            if (state.ownedWeapons[wKey]) {
+                state.equippedWeapon = wKey;
+                addFloatingText(state.player.x, state.player.y - 30, wDef.name.toUpperCase(), '#38bdf8');
+                sfx.playUpgrade();
+                updateHUD();
+                return;
+            }
+
+            if (state.money < wDef.cost) {
+                showToast('¡No tienes suficiente dinero para esta arma!', 'rose');
+                return;
+            }
+
+            state.money -= wDef.cost;
+            state.ownedWeapons[wKey] = true;
+            state.equippedWeapon = wKey;
+            addFloatingText(state.player.x, state.player.y - 30, `¡${wDef.name.toUpperCase()}!`, '#fbbf24');
+            showToast(`Compraste y equipaste: ${wDef.name}`, 'emerald');
+            sfx.playUpgrade();
+            updateHUD();
+        }
+
+        function buyCosmetic(cKey) {
+            if (!state.running || state.gameOver) return;
+            const prices = {
+                playerGoldHelm: 190,
+                playerNeonAura: 260,
+                zombieTopHat: 165,
+                zombiePartyBow: 145
+            };
+            const price = prices[cKey] || 150;
+
+            if (state.cosmetics[cKey]) {
+                state.cosmetics[cKey] = false;
+                showToast('Decoración desactivada.', 'amber');
+                updateHUD();
+                return;
+            }
+
+            if (state.money < price) {
+                showToast('¡No tienes suficiente dinero para esta decoración!', 'rose');
+                return;
+            }
+
+            state.money -= price;
+            state.cosmetics[cKey] = true;
+            addFloatingText(state.player.x, state.player.y - 30, '¡DECORACIÓN ACTIVA!', '#f472b6');
+            showToast('¡Decoración equipada!', 'emerald');
+            sfx.playUpgrade();
+            updateHUD();
+        }
+
+        function buyUpgrade(key) {
+            if (!state.running || state.gameOver) return;
+            const item = state.upgrades[key];
+            if (!item) return;
+
+            if (key === 'multishot' && item.level >= 5) {
+                showToast('¡Ya alcanzaste el nivel máximo de Balas Múltiples!', 'amber');
+                return;
+            }
+
+            if (state.money < item.cost) {
+                showToast('¡No tienes suficiente dinero para esta mejora!', 'rose');
+                return;
+            }
+
+            state.money -= item.cost;
+            item.level += 1;
+            item.cost = Math.round(item.cost * item.multiplier);
+
+            if (key === 'heal') {
+                state.player.maxHp += 15;
+                state.player.hp = Math.min(state.player.maxHp, state.player.hp + 40);
+                addFloatingText(state.player.x, state.player.y - 30, '+40 HP / +15 MÁX', '#38bdf8');
+            } else {
+                addFloatingText(state.player.x, state.player.y - 30, `MEJORA NV.${item.level}`, '#c084fc');
+            }
+
+            sfx.playUpgrade();
+            updateHUD();
+        }
+
+        // --- 11. EVENTOS DE USUARIO (RATÓN, TÁCTIL, TECLADO Y BOTONES) ---
+        canvas.addEventListener('mousemove', (e) => {
+            const pos = clientToWorld(e.clientX, e.clientY);
+            state.pointer.x = pos.x;
+            state.pointer.y = pos.y;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            const pos = clientToWorld(e.clientX, e.clientY);
+            state.pointer.x = pos.x;
+            state.pointer.y = pos.y;
+            state.pointer.isDown = true;
+            if (state.running && !state.paused && !state.gameOver) {
+                fireWeapon();
+            }
+        });
+
+        window.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                state.pointer.isDown = false;
+            }
+        });
+
+        // Controles táctiles en pantalla para apuntar y disparar
+        canvas.addEventListener(
+            'touchstart',
+            (e) => {
+                if (e.touches.length > 0) {
+                    const touch = e.touches[0];
+                    state.pointer.activeTouchId = touch.identifier;
+                    const pos = clientToWorld(touch.clientX, touch.clientY);
+                    state.pointer.x = pos.x;
+                    state.pointer.y = pos.y;
+                    state.pointer.isDown = true;
+                    if (state.running && !state.paused && !state.gameOver) {
+                        fireWeapon();
+                    }
+                }
+            },
+            { passive: true }
+        );
+
+        canvas.addEventListener(
+            'touchmove',
+            (e) => {
+                for (let i = 0; i < e.touches.length; i++) {
+                    const touch = e.touches[i];
+                    if (touch.identifier === state.pointer.activeTouchId || i === 0) {
+                        const pos = clientToWorld(touch.clientX, touch.clientY);
+                        state.pointer.x = pos.x;
+                        state.pointer.y = pos.y;
+                        break;
+                    }
+                }
+            },
+            { passive: true }
+        );
+
+        canvas.addEventListener('touchend', () => {
+            state.pointer.isDown = false;
+            state.pointer.activeTouchId = null;
+        });
+
+        // Joystick virtual y botón de disparo para teléfono
+        const touchJoystickZone = document.getElementById('touchJoystickZone');
+        const touchJoystickKnob = document.getElementById('touchJoystickKnob');
+        const touchFireBtn = document.getElementById('touchFireBtn');
+
+        function updateJoystickFromClient(clientX, clientY) {
+            if (!touchJoystickZone || !touchJoystickKnob) return;
+            const rect = touchJoystickZone.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+            const maxRadius = Math.max(24, rect.width * 0.36);
+
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxRadius) {
+                dx = (dx / dist) * maxRadius;
+                dy = (dy / dist) * maxRadius;
+            }
+
+            state.touchMove.x = dx / maxRadius;
+            state.touchMove.y = dy / maxRadius;
+            touchJoystickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+        }
+
+        function resetJoystick() {
+            state.touchMove.active = false;
+            state.touchMove.touchId = null;
+            state.touchMove.x = 0;
+            state.touchMove.y = 0;
+            if (touchJoystickKnob) {
+                touchJoystickKnob.style.transform = 'translate(0px, 0px)';
+            }
+        }
+
+        if (touchJoystickZone) {
+            touchJoystickZone.addEventListener(
+                'touchstart',
+                (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    sfx.ensureContext();
+                    const t = e.changedTouches[0];
+                    if (!t) return;
+                    state.touchMove.active = true;
+                    state.touchMove.touchId = t.identifier;
+                    updateJoystickFromClient(t.clientX, t.clientY);
+                },
+                { passive: false }
+            );
+
+            touchJoystickZone.addEventListener(
+                'touchmove',
+                (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        const t = e.changedTouches[i];
+                        if (t.identifier === state.touchMove.touchId) {
+                            updateJoystickFromClient(t.clientX, t.clientY);
+                            break;
+                        }
+                    }
+                },
+                { passive: false }
+            );
+
+            const handleJoystickEnd = (e) => {
+                e.stopPropagation();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    if (e.changedTouches[i].identifier === state.touchMove.touchId) {
+                        resetJoystick();
+                        break;
+                    }
+                }
+            };
+
+            touchJoystickZone.addEventListener('touchend', handleJoystickEnd);
+            touchJoystickZone.addEventListener('touchcancel', handleJoystickEnd);
+        }
+
+        if (touchFireBtn) {
+            touchFireBtn.addEventListener(
+                'touchstart',
+                (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    sfx.ensureContext();
+                    state.touchFireHeld = true;
+                    if (state.running && !state.paused && !state.gameOver) {
+                        fireWeapon();
+                    }
+                },
+                { passive: false }
+            );
+
+            const stopTouchFire = (e) => {
+                e.stopPropagation();
+                state.touchFireHeld = false;
+            };
+
+            touchFireBtn.addEventListener('touchend', stopTouchFire);
+            touchFireBtn.addEventListener('touchcancel', stopTouchFire);
+            touchFireBtn.addEventListener('mousedown', () => {
+                state.touchFireHeld = true;
+            });
+            window.addEventListener('mouseup', () => {
+                state.touchFireHeld = false;
+            });
+        }
+
+        // Teclado
+        window.addEventListener('keydown', (e) => {
+            state.keys[e.code] = true;
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (state.running && !state.gameOver) {
+                    togglePause();
+                }
+            } else if (e.code === 'KeyB') {
+                toggleShop();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            state.keys[e.code] = false;
+        });
+
+        // Botones de control
+        function togglePause() {
+            if (!state.running || state.gameOver) return;
+            state.paused = !state.paused;
+            btnPauseText.textContent = state.paused ? 'REANUDAR' : 'PAUSAR';
+            if (state.paused) {
+                state.pointer.isDown = false;
+            }
+        }
+
+        function toggleShop() {
+            shopPanel.classList.toggle('hidden');
+            updateHUD();
+        }
+
+        btnStartGame.addEventListener('click', () => {
+            sfx.ensureContext();
+            const typedName = (playerNameInput?.value || '').trim();
+            if (typedName && !state.isRegistered) {
+                registerPlayerByName(typedName);
+            }
+            resetGameState(state.isRegistered);
+            resizeCanvas();
+        });
+
+        btnRestartGame.addEventListener('click', () => {
+            sfx.ensureContext();
+            resetGameState(state.isRegistered);
+            resizeCanvas();
+        });
+
+        btnToggleShop.addEventListener('click', () => {
+            toggleShop();
+        });
+
+        btnNextWave.addEventListener('click', () => {
+            sfx.ensureContext();
+            if (!state.waveInProgress && state.running && !state.gameOver) {
+                startNextWave(true);
+            }
+        });
+
+        btnPauseGame.addEventListener('click', () => {
+            togglePause();
+        });
+
+        btnSoundToggle.addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            if (sfx.enabled) {
+                sfx.ensureContext();
+                soundIcon.textContent = '🔊';
+                soundText.textContent = 'SONIDO ON';
+            } else {
+                soundIcon.textContent = '🔇';
+                soundText.textContent = 'SONIDO OFF';
+            }
+        });
+
+        // Pestañas de la tienda
+        const tabWeapons = document.getElementById('tabWeapons');
+        const tabCosmetics = document.getElementById('tabCosmetics');
+        const tabUpgrades = document.getElementById('tabUpgrades');
+        const shopWeaponsSection = document.getElementById('shopWeaponsSection');
+        const shopCosmeticsSection = document.getElementById('shopCosmeticsSection');
+        const shopUpgradesSection = document.getElementById('shopUpgradesSection');
+
+        function setShopTab(activeTab) {
+            if (!tabWeapons || !tabCosmetics || !tabUpgrades) return;
+            tabWeapons.className = 'btn-game px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs';
+            tabCosmetics.className = 'btn-game px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs';
+            tabUpgrades.className = 'btn-game px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs';
+
+            shopWeaponsSection.classList.add('hidden');
+            shopCosmeticsSection.classList.add('hidden');
+            shopUpgradesSection.classList.add('hidden');
+            shopUpgradesSection.classList.remove('grid');
+
+            if (activeTab === 'weapons') {
+                tabWeapons.className = 'btn-game px-3 py-1.5 rounded-lg bg-indigo-500 text-white font-bold text-xs';
+                shopWeaponsSection.classList.remove('hidden');
+            } else if (activeTab === 'cosmetics') {
+                tabCosmetics.className = 'btn-game px-3 py-1.5 rounded-lg bg-indigo-500 text-white font-bold text-xs';
+                shopCosmeticsSection.classList.remove('hidden');
+            } else {
+                tabUpgrades.className = 'btn-game px-3 py-1.5 rounded-lg bg-indigo-500 text-white font-bold text-xs';
+                shopUpgradesSection.classList.remove('hidden');
+                shopUpgradesSection.classList.add('grid');
+            }
+        }
+
+        if (tabWeapons) tabWeapons.addEventListener('click', () => setShopTab('weapons'));
+        if (tabCosmetics) tabCosmetics.addEventListener('click', () => setShopTab('cosmetics'));
+        if (tabUpgrades) tabUpgrades.addEventListener('click', () => setShopTab('upgrades'));
+
+        document.querySelectorAll('.cosmetic-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                sfx.ensureContext();
+                const cKey = btn.getAttribute('data-cosmetic');
+                buyCosmetic(cKey);
+            });
+        });
+
+        document.querySelectorAll('.upgrade-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                sfx.ensureContext();
+                const upgKey = btn.getAttribute('data-upgrade');
+                buyUpgrade(upgKey);
+            });
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- 12. REGISTRO POR NOMBRE Y GUARDADO EN LA NUBE ---
+        let cloudDb = null;
+        let cloudUser = null;
+        let cloudAppId = 'default-app-id';
+        let firestoreFns = null;
+
+        function sanitizeProfileSlug(name) {
+            return name
+                .toLowerCase()
+                .trim()
+                .replace(/[^a-z0-9_-]+/g, '_')
+                .replace(/^_+|_+$/g, '')
+                .slice(0, 32) || 'cazador';
+        }
+
+        function setSaveStatus(text, isError = false) {
+            if (!saveStatusText) return;
+            saveStatusText.textContent = text;
+            saveStatusText.className = isError
+                ? 'text-rose-400 font-medium'
+                : 'text-emerald-400/90 font-medium';
+        }
+
+        function buildSavePayload() {
+            return {
+                playerName: state.playerName,
+                profileId: state.profileId,
+                level: state.level,
+                xp: state.xp,
+                xpToNext: state.xpToNext,
+                wave: state.wave,
+                money: state.money,
+                totalMoneyEarned: state.totalMoneyEarned,
+                kills: state.kills,
+                equippedWeapon: state.equippedWeapon,
+                ownedWeapons: state.ownedWeapons,
+                cosmetics: state.cosmetics,
+                upgrades: state.upgrades,
+                updatedAt: Date.now()
+            };
+        }
+
+        function applyLoadedPayload(data) {
+            if (!data) return;
+            state.level = Math.max(1, Number(data.level) || 1);
+            state.xp = Math.max(0, Number(data.xp) || 0);
+            state.xpToNext = Math.max(60, Number(data.xpToNext) || getXpRequiredForLevel(state.level));
+            state.wave = Math.max(1, Number(data.wave) || 1);
+            state.money = Math.max(0, Number(data.money) || 100);
+            state.totalMoneyEarned = Math.max(state.money, Number(data.totalMoneyEarned) || state.money);
+            state.kills = Math.max(0, Number(data.kills) || 0);
+
+            if (data.equippedWeapon && WEAPON_CATALOG[data.equippedWeapon]) {
+                state.equippedWeapon = data.equippedWeapon;
+            }
+            if (data.ownedWeapons && typeof data.ownedWeapons === 'object') {
+                state.ownedWeapons = { weapon_1: true, ...data.ownedWeapons };
+            }
+            if (data.cosmetics && typeof data.cosmetics === 'object') {
+                state.cosmetics = { ...state.cosmetics, ...data.cosmetics };
+            }
+            if (data.upgrades && typeof data.upgrades === 'object') {
+                Object.keys(state.upgrades).forEach((k) => {
+                    if (data.upgrades[k]) {
+                        state.upgrades[k] = {
+                            ...state.upgrades[k],
+                            level: Math.max(1, Number(data.upgrades[k].level) || 1),
+                            cost: Math.max(10, Number(data.upgrades[k].cost) || state.upgrades[k].cost)
+                        };
+                    }
+                });
+            }
+        }
+
+        async function savePlayerProgress(showFeedback = true) {
+            if (!state.isRegistered || !state.playerName || !state.profileId) {
+                if (showFeedback) {
+                    showToast('Registra tu nombre para guardar tu progreso al cerrar.', 'amber');
+                }
+                return;
+            }
+            if (!cloudDb || !cloudUser || !firestoreFns) {
+                setSaveStatus('● Sin conexión al guardado', true);
+                return;
+            }
+
+            try {
+                const { doc, setDoc } = firestoreFns;
+                const ref = doc(
+                    cloudDb,
+                    'artifacts',
+                    cloudAppId,
+                    'users',
+                    cloudUser.uid,
+                    'cazador_profiles',
+                    state.profileId
+                );
+                await setDoc(ref, buildSavePayload(), { merge: true });
+                setSaveStatus(`● Guardado (${state.playerName})`, false);
+                if (showFeedback) {
+                    showToast(`Progreso guardado para ${state.playerName}`, 'emerald');
+                }
+            } catch (err) {
+                console.error('Error al guardar progreso:', err);
+                setSaveStatus('● Error al guardar', true);
+            }
+        }
+
+        async function registerPlayerByName(rawName) {
+            const cleanName = (rawName || '').trim().slice(0, 18);
+            if (!cleanName) {
+                if (registerFeedback) {
+                    registerFeedback.textContent = 'Escribe un nombre válido para registrarte.';
+                    registerFeedback.className = 'text-[11px] text-rose-400 mt-1.5';
+                }
+                return;
+            }
+
+            state.playerName = cleanName;
+            state.isRegistered = true;
+            state.profileId = sanitizeProfileSlug(cleanName);
+            if (playerNameInput) playerNameInput.value = cleanName;
+            updateHUD();
+
+            if (cloudDb && cloudUser && firestoreFns) {
+                try {
+                    const { doc, getDoc, setDoc } = firestoreFns;
+                    const ref = doc(
+                        cloudDb,
+                        'artifacts',
+                        cloudAppId,
+                        'users',
+                        cloudUser.uid,
+                        'cazador_profiles',
+                        state.profileId
+                    );
+                    const snap = await getDoc(ref);
+                    if (snap.exists()) {
+                        applyLoadedPayload(snap.data());
+                        renderWeaponShopCards();
+                        updateHUD();
+                        if (registerFeedback) {
+                            registerFeedback.textContent = `¡Bienvenido de nuevo, ${cleanName}! Partida cargada (Nv.${state.level} · $${Math.floor(state.money)}).`;
+                            registerFeedback.className = 'text-[11px] text-emerald-400 mt-1.5';
+                        }
+                        showToast(`Partida cargada de ${cleanName}`, 'emerald');
+                    } else {
+                        await setDoc(ref, buildSavePayload(), { merge: true });
+                        if (registerFeedback) {
+                            registerFeedback.textContent = `Registrado como "${cleanName}". Tu progreso se guardará al cerrar.`;
+                            registerFeedback.className = 'text-[11px] text-cyan-300 mt-1.5';
+                        }
+                        showToast(`Registrado como ${cleanName}`, 'emerald');
+                    }
+                    setSaveStatus(`● Guardado (${cleanName})`, false);
+                } catch (err) {
+                    console.error('Error al cargar/registrar perfil:', err);
+                    setSaveStatus('● Guardado pendiente', true);
+                }
+            }
+        }
+
+        if (btnRegisterName) {
+            btnRegisterName.addEventListener('click', () => {
+                sfx.ensureContext();
+                registerPlayerByName(playerNameInput?.value || '');
+            });
+        }
+
+        if (playerNameInput) {
+            playerNameInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    sfx.ensureContext();
+                    registerPlayerByName(playerNameInput.value);
+                }
+            });
+        }
+
+        if (btnChangeProfile) {
+            btnChangeProfile.addEventListener('click', () => {
+                state.paused = true;
+                btnPauseText.textContent = 'REANUDAR';
+                if (playerNameInput) {
+                    playerNameInput.value = state.playerName || '';
+                    playerNameInput.focus();
+                }
+                startOverlay.classList.remove('hidden');
+            });
+        }
+
+        if (btnManualSave) {
+            btnManualSave.addEventListener('click', () => {
+                sfx.ensureContext();
+                savePlayerProgress(true);
+            });
+        }
+
+        // Guardar automáticamente al cerrar o cambiar de pestaña/página
+        window.addEventListener('beforeunload', () => {
+            if (state.isRegistered && state.profileId) {
+                savePlayerProgress(false);
+            }
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && state.isRegistered && state.profileId) {
+                savePlayerProgress(false);
+            }
+        });
+
+        // Inicialización segura del servicio de guardado en la nube
+        (async function initCloudSave() {
+            try {
+                if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    setSaveStatus('● Modo local sin nube', false);
+                    return;
+                }
+                const { initializeApp } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+                const { getAuth, signInAnonymously, signInWithCustomToken } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+                const { getFirestore, doc, getDoc, setDoc } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+
+                cloudAppId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'default-app-id';
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                cloudDb = getFirestore(app);
+                firestoreFns = { doc, getDoc, setDoc };
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                cloudUser = auth.currentUser;
+                setSaveStatus('● Guardado listo', false);
+            } catch (err) {
+                console.warn('Guardado en la nube no disponible:', err);
+                setSaveStatus('● Guardado no disponible', true);
+            }
+        })();
+
+        // Arranque seguro al cargar la página
+        window.addEventListener('load', () => {
+            renderWeaponShopCards();
+            resizeCanvas();
+            updateHUD();
+            renderGame();
+            requestAnimationFrame(gameLoop);
+        });
+    </script>
+</body>
+</html>
